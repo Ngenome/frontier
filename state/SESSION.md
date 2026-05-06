@@ -19,15 +19,23 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - Smoke test 01_qwen_baseline.py passed: Qwen2.5-1.5B → ppl 24.09, fwd 856ms, gen 32tok 894ms, 3.09 GB VRAM.
 - Probed `JunxiongWang/Llama3.2-Mamba-3B-distill` config: it's `LlamaConfig` (not custom MambaConfig). Hybrid logic must live in modeling code via `trust_remote_code=True` or in their custom Python files. **Open: does loading need mamba-ssm package?**
 
-## Cycle 2 — NEXT (the cron will fire this)
-**Goal:** Confirm we can actually load + run inference on the hybrid checkpoint.
-1. `cd ~/frontier-research && git pull` (no-op locally, just sync) and read `state/SESSION.md`, `state/LOG.md` tail.
-2. Check for `state/STOP` file — if exists, do nothing, exit.
-3. Try loading `JunxiongWang/Llama3.2-Mamba-3B-distill` with `AutoModelForCausalLM.from_pretrained(..., trust_remote_code=True, torch_dtype=bf16, device_map="cuda")`.
-4. If error mentions `mamba_ssm` or `causal_conv1d`, install them: `pip install mamba-ssm causal-conv1d --no-build-isolation`. Will take 5-15 min to compile. Background it; check next cycle.
-5. If load succeeds, run a forward pass on the same test snippet from cycle 1, compare loss/ppl vs Qwen baseline.
-6. Save script as `code/smoke/02_hybrid_baseline.py`.
-7. Update LOG.md and commit.
+## Cycle 2 — DONE ✅
+- Identified loading API: `MambaTransformerHybridModelWrapper.from_pretrained()` from MambaInLlama/mamba/hybrid_wrapper.py.
+- Wrote `code/smoke/02_hybrid_baseline.py` (uses sdpa fallback for attn).
+- Started mamba-ssm + causal-conv1d install in background (bash id `b78pa2quq`).
+- Open: HF gated access for `meta-llama/Llama-3.2-3B-Instruct`. Need token.
+
+## Cycle 3 — NEXT
+**Goal:** Get hybrid model loaded + first forward pass.
+1. Check background install via `BashOutput b78pa2quq`. If still running, wait next cycle.
+2. If install succeeded: check HF token on GPU — `ssh gpu-l40s 'cat ~/.cache/huggingface/token 2>/dev/null; env | grep -i HF'`. If no token, save a project memory flagging the blocker and switch base to Qwen2.5-3B (non-gated) — distill ourselves on the easier path. (Yes, this changes the plan slightly — but unblocks us.)
+3. If install failed (compile error): try `pip install mamba-ssm --no-build-isolation` or pin a specific version `mamba-ssm==2.2.2`.
+4. Once load works, run `python code/smoke/02_hybrid_baseline.py` and capture: load time, layer breakdown (attn vs mamba), VRAM, fwd ms, ppl.
+5. Update LOG.md + SESSION.md, commit.
+
+## Cycle 4 preview (do not start yet)
+- Needle-in-haystack at 1k / 4k / 16k on the hybrid base. Use a synthetic eval (random key in random position, ask model to retrieve).
+- Compare to Qwen2.5-1.5B baseline at same lengths.
 
 ## Cycle 3+ targets (preview — DO NOT DO YET)
 - Needle-in-haystack at 1k, 4k, 16k context on the loaded hybrid

@@ -2,6 +2,14 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 2 — hybrid loading recipe identified
+- Read MambaInLlama/mamba/hybrid_wrapper.py + hybrid_mamba_config.py.
+- **Loading recipe:** `MambaTransformerHybridModelWrapper.from_pretrained("JunxiongWang/Llama3.2-Mamba-3B-distill", torch_dtype=bf16, attn_implementation="sdpa")`. Internally: loads vanilla Llama-3.2-3B-Instruct, swaps non-attention layers with `MambaDecoderLayer`, loads trained weights from HF.
+- **KQVO init insight (their distillation trick):** when retrofitting, copy V→in_proj_x, K→B_proj, Q→C_proj, O→out_proj. We'll reuse this when we do our own distillation later.
+- Deps needed: `mamba_ssm`, `causal_conv1d` (installing in background, bash id `b78pa2quq` — likely compiling from source since cu128 wheel may not exist). Flash-attn optional; sdpa fallback works.
+- **Open issue:** `meta-llama/Llama-3.2-3B-Instruct` is gated — load may fail without an HF token. Need to check next cycle.
+- Wrote `code/smoke/02_hybrid_baseline.py` ready to run once install finishes.
+
 ## 2026-05-06 cycle 1 — Phase 2.0 setup
 - Cloned MambaInLlama → ~/frontier-research/code/MambaInLlama (gitignored)
 - Conda env "frontier" created: torch 2.10.0+cu128, transformers 5.3.0, numpy 2.2.6, accelerate 1.13.0, bitsandbytes 0.49.2
