@@ -104,3 +104,18 @@ python -m memory.test_memory
 ```
 
 Creates a temp DB, appends a fake conversation, exercises all tools, prints results.
+
+## CLI inspector
+
+Inspect a memory DB after your harness has run:
+
+```bash
+python -m memory.inspect agent.db                  # overview (recent log + facts + summaries + stats)
+python -m memory.inspect agent.db log --n 50       # last 50 log entries
+python -m memory.inspect agent.db facts            # all structured facts
+python -m memory.inspect agent.db summaries        # all summaries (highest level first)
+python -m memory.inspect agent.db search "topic"   # FTS5 search across log + summaries
+python -m memory.inspect agent.db stats            # counts + DB size
+```
+
+Useful for debugging: see what your agent remembered, what it summarized, what facts it stored.
