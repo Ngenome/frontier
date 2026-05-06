@@ -2,6 +2,12 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 6 — Bamba smoke + SSA reference saved
+- Read SubQ "How SSA Makes Long Context Practical" blog. Saved memory `reference_subq_ssa.md`. Their critique of hybrids and DSA/NSA is sharp and applies to our direction. Their mechanism is conspicuously not described.
+- Smoke-tested `ibm-fms/Bamba-9B` (v0): 9.78B params, 19.56 GB VRAM, 3 attention layers (idx 9,18,27) + 29 Mamba2 layers, native 4k context. Loads fine, ppl 13.37 on test snippet. Greedy generation degenerates ("1.1.1...") — base model needs sampling. With t=0.7/topp=0.9/rp=1.1 it generates coherent output ("The capital of France is Paris...").
+- **Big discovery:** `ibm-ai-platform/Bamba-9B-v2` has native context **262144 (256K)** — not just 4k. Same architecture (3 attn + 29 mamba), different training. **This is now the target base.**
+- No instruct variant of Bamba is published; would need self-SFT for chat-style use. Base completion prompts are fine for needle eval.
+
 ## 2026-05-06 cycle 5 — extended baseline + non-gated hybrid found
 - Patched needle.py: regex-extract `[A-Z0-9]{4}-[A-Z0-9]{4}` from answer, strict equality.
 - **Qwen2.5-1.5B at 1k/4k/16k/32k × 5 depths × 2 seeds:** drops sharply at 32k shallow depths. 32k d=0.1: 0/2, d=0.3: 1/2. Below 32k mostly perfect (one false at L=4k d=0.5 was a real model error: it printed UGHED-4DU2, off by one char. Earlier I called it an eval bug — wrong; it's a real model error).

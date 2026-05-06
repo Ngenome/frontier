@@ -43,19 +43,24 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - Qwen2.5-3B baseline: perfect at 32k (49/50 total).
 - Found Bamba-9B (IBM) — non-gated open hybrid Mamba2+attention. Skip the gated-Llama path entirely.
 
-## Cycle 6 — NEXT
-**Goal:** Smoke test Bamba-9B; run needle eval at 32k+ to compare hybrid vs Qwen2.5-3B.
-1. Smoke test: load `ibm-fms/Bamba-9B-v2` (or v1 if v2 issues) via `AutoModelForCausalLM.from_pretrained(..., torch_dtype=bf16, device_map="cuda")`. Confirm transformers supports it natively. Write `code/smoke/03_bamba.py` modeled on `01_qwen_baseline.py`. Capture: load time, layer breakdown (attn vs mamba layers), VRAM peak.
-2. If Bamba-9B doesn't fit in 46 GB: try `ibm-fms/Bamba-2B` if it exists, or any smaller variant. Otherwise apply 8-bit quantization via bitsandbytes.
-3. Run needle on Bamba at lengths 4096,16384,32768,65536,131072 — push past Qwen2.5-3B's 32k ceiling. Save `logs/needle_bamba.json`. Use depths 0.1,0.5,0.9 (3 only) to keep total trial count manageable.
-4. Document results in LOG.md. Direct comparison Bamba vs Qwen2.5-3B at 32k.
-5. Commit on GPU + locally.
+## Cycle 6 — DONE ✅
+- Bamba-9B (v0) smoke-tested. Greedy decoding fails on base model (degenerate `'1.1...'`). Sampling works.
+- **`ibm-ai-platform/Bamba-9B-v2` has 256K native context** — perfect base for our research.
+- Saved SSA reference memory.
 
-## Cycle 7 preview (do not start yet)
-- Memory-tier design doc `papers/03-memory-tier-design.md`. With concrete numbers from cycles 5-6 to inform design.
+## Cycle 7 — NEXT
+**Goal:** Smoke + needle eval on Bamba-9B-v2 at 32k → 128k context lengths. This gives us first hybrid baseline beyond Qwen2.5-3B's 32k ceiling.
+1. Update `code/smoke/03_bamba.py` to use `ibm-ai-platform/Bamba-9B-v2`. Run smoke + verify forward pass at 1k.
+2. Run needle eval on v2 at lengths `4096,16384,32768,65536,131072`, depths `0.1,0.5,0.9`, seeds=2 (30 trials). Save `logs/needle_bamba_v2.json`. **Important:** the eval uses base-completion-style prompts, no chat template — should work.
+3. If needle accuracy degrades sharply past 32k, that's the **prime target for memory-tier intervention** (Bamba's 3 attention layers becoming load-bearing).
+4. Compare Bamba-v2 vs Qwen2.5-3B at 32k. Compute speed difference (Bamba should be slower per-token at short context due to mamba_ssm overhead, but scale better).
+5. Commit, update LOG/SESSION.
 
-## Important behavioral note
-HF gated-Llama unblock is DEFERRED. The Bamba pivot makes it unnecessary for the main path. Keep the blocker memory but don't wait on user.
+## Cycle 8 preview (do not start yet)
+- Write `papers/03-memory-tier-design.md` with concrete numbers from cycles 5-7. Focus: replace Bamba's 3 dense attention layers with a **sub-quadratic content-dependent selection** mechanism. Candidate selection algos: FAISS/IVF-PQ over paged KV (~√n empirical), learned hierarchical routing, top-k via signed-random projection LSH. Decide one for prototyping.
+
+## Reframed direction (2026-05-06, post SubQ blog)
+SubQ's critique of hybrids is correct: dense attention layers are load-bearing. But Bamba-v2 has only **3 attention layers out of 32** — replacing those with sub-quadratic selective attention takes the WHOLE MODEL to ~linear cost. That's a much smaller intervention than a from-scratch SubQ rebuild, and it's tractable with our compute. **This is now the project's unique angle.**
 
 ## Cycle 3+ targets (preview — DO NOT DO YET)
 - Needle-in-haystack at 1k, 4k, 16k context on the loaded hybrid
