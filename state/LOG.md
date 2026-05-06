@@ -2,6 +2,27 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## TL;DR — current state (cycle 39, 2026-05-07)
+
+**Research line: layer-selective sparse attention.** Training-free retrofit on Qwen2.5-7B-Instruct-1M.
+- Architecture: layer-22 boundary; cheap selectors (anchor) work for layers 23-27, full Q·K block-MAX needed for 0-22. 100% layer coverage at decode preserves single-needle accuracy.
+- Kernel: directly-constructed `BlockMask` + `torch.compile(flex_attention)` gives **32.7× single-layer speedup at 128k** (vs SDPA causal).
+- End-to-end at 65k Qwen-7B-1M: **1.70× speedup, 3/3 single-needle accuracy preserved**.
+- Multi-needle at 65k: eval is noisy (both baseline and patched hit formatting failures); needs a sturdier benchmark.
+- 128k+ blocked on L40S 46GB (MLP intermediate spike); needs quant or smaller model.
+
+**Memory tier line: drop-in agent memory.**
+- 16 tools (read_recent, search_log, remember, lookup, summarize_section, expand_summary, detect_sessions, mark_important, etc.).
+- 25 unit tests, idempotent schema migration, CLI inspector, integration guide, real-LLM demo.
+- Stdlib-only (SQLite + FTS5). Provider-agnostic auto-summarize via callback. Greedy budget-aware prompt prefix builder.
+
+**Code:** `code/eval/sparse_attn_patch_v{0..4}.py`, `code/eval/flex_bench.py`, `code/memory/`.
+**Logs:** `logs/sparse_*.json`.
+**Papers:** `papers/05-late-layer-sparse.md` (primary writeup).
+
+---
+
+
 ## 2026-05-07 cycle 38 — vectorized BlockMask construction → 1.70× e2e
 Replaced the per-q-block Python loop in `_build_block_mask` with a fully vectorized sort:
 ```
