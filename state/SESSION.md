@@ -37,17 +37,25 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - Built `code/eval/needle.py` (base-model-agnostic needle eval).
 - **Qwen2.5-1.5B baseline: 17/18 (94%) at 1k/4k/8k.** One miss is eval-bug, not model error.
 
-## Cycle 5 — NEXT
-**Goal:** Extend baseline to longer contexts + fix eval comparison bug, so the baseline is solid before we add memory tier.
-1. Fix eval: change `password.upper() in answer.upper()` to extract the first 9 chars of the answer matching `[A-Z0-9]{4}-[A-Z0-9]{4}` regex, then strict compare. Or use `password in answer.replace(' ','').replace('\n','')[:20]`.
-2. Re-run needle on Qwen2.5-1.5B at lengths 1024,4096,16384,32768; depths 0.1,0.3,0.5,0.7,0.9; seeds=2 → save logs/needle_qwen15b_long.json. Qwen2.5 supports 32k context natively; verify it really does.
-3. Try Qwen2.5-3B-Instruct (still non-gated) baseline at same lengths so we have a stronger reference point.
-4. Briefly check if `togethercomputer/M1-3B` or any other non-gated hybrid exists that we could use without waiting for the Llama unblock. (1 WebSearch + 1 attempted load max — don't rabbit hole.)
-5. Commit. Update tasks.
+## Cycle 5 — DONE ✅
+- Patched needle.py with regex extraction.
+- Qwen2.5-1.5B baseline: drops at 32k shallow depths (d=0.1: 0/2). 16k mostly perfect.
+- Qwen2.5-3B baseline: perfect at 32k (49/50 total).
+- Found Bamba-9B (IBM) — non-gated open hybrid Mamba2+attention. Skip the gated-Llama path entirely.
 
-## Cycle 6 preview (do not start yet)
-- Sketch memory-tier design doc: external paged KV cache, NSA-style block selection, integration point. Output as `papers/03-memory-tier-design.md`.
-- Decide: implement on Qwen2.5-1.5B as proof-of-concept (needs no hybrid base). Memory tier is a wrapper on top of any model's attention layers.
+## Cycle 6 — NEXT
+**Goal:** Smoke test Bamba-9B; run needle eval at 32k+ to compare hybrid vs Qwen2.5-3B.
+1. Smoke test: load `ibm-fms/Bamba-9B-v2` (or v1 if v2 issues) via `AutoModelForCausalLM.from_pretrained(..., torch_dtype=bf16, device_map="cuda")`. Confirm transformers supports it natively. Write `code/smoke/03_bamba.py` modeled on `01_qwen_baseline.py`. Capture: load time, layer breakdown (attn vs mamba layers), VRAM peak.
+2. If Bamba-9B doesn't fit in 46 GB: try `ibm-fms/Bamba-2B` if it exists, or any smaller variant. Otherwise apply 8-bit quantization via bitsandbytes.
+3. Run needle on Bamba at lengths 4096,16384,32768,65536,131072 — push past Qwen2.5-3B's 32k ceiling. Save `logs/needle_bamba.json`. Use depths 0.1,0.5,0.9 (3 only) to keep total trial count manageable.
+4. Document results in LOG.md. Direct comparison Bamba vs Qwen2.5-3B at 32k.
+5. Commit on GPU + locally.
+
+## Cycle 7 preview (do not start yet)
+- Memory-tier design doc `papers/03-memory-tier-design.md`. With concrete numbers from cycles 5-6 to inform design.
+
+## Important behavioral note
+HF gated-Llama unblock is DEFERRED. The Bamba pivot makes it unnecessary for the main path. Keep the blocker memory but don't wait on user.
 
 ## Cycle 3+ targets (preview — DO NOT DO YET)
 - Needle-in-haystack at 1k, 4k, 16k context on the loaded hybrid

@@ -2,6 +2,15 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 5 — extended baseline + non-gated hybrid found
+- Patched needle.py: regex-extract `[A-Z0-9]{4}-[A-Z0-9]{4}` from answer, strict equality.
+- **Qwen2.5-1.5B at 1k/4k/16k/32k × 5 depths × 2 seeds:** drops sharply at 32k shallow depths. 32k d=0.1: 0/2, d=0.3: 1/2. Below 32k mostly perfect (one false at L=4k d=0.5 was a real model error: it printed UGHED-4DU2, off by one char. Earlier I called it an eval bug — wrong; it's a real model error).
+- **Qwen2.5-3B at same grid:** perfect at 32k (10/10). One miss at L=16k d=0.7 (`12345-ZMT8-V44B` — got the tail, hallucinated head). Total 49/50.
+- **Important pivot:** found `ibm-fms/Bamba-9B-v2` (and others) — a TRUE non-gated hybrid Mamba2+attention, fully open data, transformers/vLLM integrated. Better starting point than gated Llama3.2-Mamba-distill. We use Bamba as the hybrid base.
+  - Other non-gated hybrids surfaced: FalconH1 (tiiuae), Zamba2, Jamba (AI21, Apache 2.0).
+  - Bamba-9B at bf16: ~18 GB weights, fits L40S 46 GB with room for inference/short training.
+- Logs saved: `logs/needle_qwen15b_long.json`, `logs/needle_qwen3b_long.json`.
+
 ## 2026-05-06 cycle 4 — install OK, hit gated-repo blocker, pivoted to eval infra
 - mamba-ssm 2.3.1 + causal-conv1d 1.6.1 installed cleanly with `--no-build-isolation`.
 - **HARD BLOCKER:** Loading `JunxiongWang/Llama3.2-Mamba-3B-distill` requires `meta-llama/Llama-3.2-3B-Instruct` (gated). Token is valid but account is not on Meta's allowlist → 403. User action required: visit HF, click Request access. Memory entry: `blocker_hf_llama_access.md`.
