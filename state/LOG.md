@@ -2,6 +2,23 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-07 cycle 38 — vectorized BlockMask construction → 1.70× e2e
+Replaced the per-q-block Python loop in `_build_block_mask` with a fully vectorized sort:
+```
+positions = torch.arange(n_kv).unsqueeze(0).expand(n_q, n_kv)
+sentinel = positions.masked_fill(~is_sel, n_kv)
+kv_indices = sentinel.sort(stable=True).values[:, :max_blocks]
+```
+Pushes non-selected blocks to a sentinel value > n_kv, then sort+truncate keeps the True-position indices in sorted order.
+
+| Config | Acc @ 65k | Avg latency | Speedup |
+|---|---|---|---|
+| Baseline (SDPA) | 3/3 | 10.4 s | 1.0× |
+| v4 (with Python loop) | 3/3 | 7.1 s | 1.49× |
+| **v4 (vectorized)** | **3/3** | **6.1 s** | **1.70×** |
+
+Remaining overhead lives in: per-layer block-score computation (28× O(n_q × n_full × d) matmul), flex_attention compile dispatch, and KV replication for GQA (we materialize K_full to compute scores; could be elided with `enable_gqa=True`). Each of those ~10-20% incremental, but the architectural validation is the headline result; further micro-optimization left as follow-up.
+
 ## 2026-05-07 cycle 37 — End-to-end FlexAttention sparse prefill on Qwen-7B-1M
 Built `code/eval/sparse_attn_patch_v4.py` — patches Qwen2 attention layers to:
 1. Skip patching at decode (q_len=1) — fall back to SDPA.
