@@ -1,0 +1,14 @@
+{
+  "tasks": [
+    {
+      "id": "250027a4",
+      "cron": "7,24,41,58 * * * *",
+      "prompt": "<<autonomous-loop>>",
+      "createdAt": 1778069401140,
+      "recurring": true,
+      "createdBySessionId": "84c80ea7-a0d2-495d-b085-dc4fab6534b6",
+      "createdByPid": 937901,
+      "createdByProcStart": "6639541"
+    }
+  ]
+}
