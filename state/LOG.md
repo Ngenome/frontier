@@ -2,6 +2,14 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 8 — memory-tier v0 NULL RESULT (informative)
+- Wrote `papers/03-memory-tier-design.md` — block-mean top-k selection, decode-only, layer 14, no training.
+- Wrote `code/eval/sparse_attn_patch.py` (monkey-patches Qwen2Attention.forward) and `code/eval/test_sparse_v0.py` (a/b compare).
+- **Result:** Patched layer 14 of Qwen2.5-1.5B-Instruct, block_size=256, k=8, sink=4, recent=4. 32k d=0.1: 0/2 unpatched → 0/2 patched. 32k d=0.3: 1/2 → 1/2. **Identical accuracy.**
+- Patched outputs are *different* from unpatched on the failing rows (e.g., patched `'6Q8Z9X7Y3W5T1R2U4V6W8X0Y'` vs unpatched `'64-LU64T25D'`), which proves the patch is firing — but the model still fails at shallow depths.
+- **Diagnosis:** one layer of selection isn't enough. The other 27 layers continue with standard (diluted) attention, washing out the focusing effect. Or: block_size=256 is too coarse (needle is ~40 tokens, 6:1 dilution within block).
+- v0 saved to `logs/sparse_v0_compare.json`.
+
 ## 2026-05-06 cycle 7 — Bamba-v2 unusable as eval base; pivot decision needed
 - Loaded `ibm-ai-platform/Bamba-9B-v2` (256K context, 3 attn + 29 mamba). Loads in 8.9s, 19.56 GB VRAM, fast path active.
 - One transient CUDA illegal memory access at long-context generate; subsequent calls at 16k worked. Likely a known mamba_ssm quirk; not blocking.

@@ -52,17 +52,25 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - Bamba-9B-v2 loads + runs but base model can't retrieve (0/8 needle hits, all lengths). No instruct variant exists. Self-SFT not in scope right now.
 - Pivoted: **Qwen2.5-1.5B is the primary research target.** Already-shown failures at 32k (confirmed cycle 5) are the signal we need to recover.
 
-## Cycle 8 — NEXT
-**Goal:** Begin memory-tier prototype on Qwen2.5-1.5B. Smallest possible MVP that we can measure.
-1. Read `papers/00-recommendation.md` and the SubQ memory; sketch the design tradeoffs.
-2. Write `papers/03-memory-tier-design.md` — focus on: (a) which layer(s) get the memory-tier, (b) what's the *selection mechanism* (must be sub-quadratic per the SubQ critique we accepted), (c) interface — does the memory tier replace attention or augment it, (d) training-free vs trained.
-3. **First MVP candidate:** for ONE attention layer in Qwen2.5-1.5B (probably last or middle layer), add a top-k block-attention pass. The selection is: chunk K/V into blocks of 256 tokens, score each block by a single attention probe (query mean . block-mean), keep top-k blocks, attend densely within those. Cost: O(n / 256) for selection + O(k × 256 × seq_len) for selected attention. With k=8, n=131072: 512 blocks scored + attend over 2048 positions. Sub-quadratic.
-4. Implement as a transformers attention monkeypatch — no model retraining for v0. Measure: does Qwen2.5-1.5B + memory-tier-on-1-layer recover any of the 32k d=0.1 failures it had?
-5. If yes: scale to more layers, more lengths.
-6. If no: examine selection failures, iterate on selection mechanism.
+## Cycle 8 — DONE ✅ (null result)
+- Wrote design doc + monkeypatch + compare harness.
+- Patched layer 14 only: **identical accuracy to baseline.** Patch fires (different junk on failures) but the focusing effect is washed out by 27 other diluted-attention layers.
+
+## Cycle 9 — NEXT
+**Goal:** v1 — patch ALL 28 layers + try block_size=64. Determine if surgical sparse selection at every layer recovers the 32k-shallow failures.
+1. Update `code/eval/test_sparse_v0.py` → `test_sparse_v1.py`: patch ALL layers via a loop, accept `--block_size` and `--k_blocks` args.
+2. Run: all-layer patch with block_size=256, k=8 (same as v0). If null again → larger problem (mask not actually masking, or hypothesis wrong). If gain → progress.
+3. Run: all-layer patch with block_size=64, k=16. Finer-grained selection on smaller blocks.
+4. Run: all-layer patch with block_size=128, k=12 (middle ground).
+5. **Sanity-check the mask is actually doing something:** run with k=1, no sink, no recent — output should be wildly broken if patch is correct. If not, the additive mask + SDPA combination isn't applying as expected.
+6. Save runs to `logs/sparse_v1_*.json`. Document, commit.
+
+## Cycle 10 preview (don't start)
+- If v1 works: scale to L=64k, L=128k. See where it still helps.
+- If v1 fails: probably selection mechanism is wrong. Consider learned routing (small adapter on Q/K) or per-head selection (each head picks its own blocks).
 
 ## Reframed direction
-Pure-transformer base (Qwen2.5-1.5B), surgical replacement of attention with sub-quadratic content-dependent selection. Bamba's 3-attention-layer design INSPIRES the surgical approach but doesn't constrain us. The angle is still: **show that Qwen2.5-1.5B's 32k-shallow failures recover with O(√n)-cost selection** — without retraining.
+Pure-transformer base (Qwen2.5-1.5B), surgical replacement of attention with sub-quadratic content-dependent selection. v0 single-layer null. v1 all-layer is the next bet.
 
 ## Cycle 3+ targets (preview — DO NOT DO YET)
 - Needle-in-haystack at 1k, 4k, 16k context on the loaded hybrid
