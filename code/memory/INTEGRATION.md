@@ -63,6 +63,25 @@ These are rules of thumb — tune for your model's context size and your convers
 | level-2 summary every | 4× level-1 summaries | Deep history sessions: 8× |
 | fact-write trigger | After model says "I'll remember that..." or sees an explicit user preference | — |
 
+## Auto-summarization (LLM-agnostic)
+
+Memory tier doesn't ship its own LLM. To auto-summarize on a schedule, supply a callback:
+
+```python
+def my_summarizer(entries: list[dict]) -> str:
+    convo = "\n".join(f"[{e['role']}] {e['content']}" for e in entries)
+    return my_llm.generate(
+        f"Summarize this conversation in one paragraph:\n\n{convo}"
+    )
+
+# Between turns or on a timer:
+result = mem.summarize_pending(my_summarizer, min_pending=20)
+if result:
+    print(f"summarized {result['covered']} entries → summary #{result['summary_id']}")
+```
+
+The callback gets the unsummarized log entries; it returns the summary text. MemoryTier handles the rest (storage, indexing, range tracking via `unsummarized_log`).
+
 ## Common pitfalls
 
 1. **Dumping the whole log into the prompt.** Don't. That defeats the whole point. Just include `read_recent(N)` and let the agent search/expand on demand.

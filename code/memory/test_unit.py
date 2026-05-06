@@ -120,6 +120,56 @@ class MemoryTierTests(unittest.TestCase):
                          'mark_important', 'read_important']:
             self.assertIn(required, names)
 
+    # -- summarize_pending --
+    def test_summarize_pending_skips_below_threshold(self):
+        for i in range(5):
+            self.m.append('user', f'turn{i}')
+        called = []
+        def stub(entries):
+            called.append(entries)
+            return 'should not be called'
+        result = self.m.summarize_pending(stub, min_pending=10)
+        self.assertIsNone(result)
+        self.assertEqual(called, [])
+
+    def test_summarize_pending_calls_summarizer(self):
+        for i in range(15):
+            self.m.append('user', f'turn{i}')
+        captured = {}
+        def stub(entries):
+            captured['n'] = len(entries)
+            captured['first'] = entries[0]['content']
+            return f'summary of {len(entries)} entries'
+        result = self.m.summarize_pending(stub, min_pending=10)
+        self.assertIsNotNone(result)
+        self.assertEqual(result['covered'], 15)
+        self.assertEqual(captured['n'], 15)
+        self.assertEqual(captured['first'], 'turn0')
+        # Verify summary was actually stored
+        summaries = self.m.list_summaries()
+        self.assertEqual(len(summaries), 1)
+        self.assertEqual(summaries[0]['content'], 'summary of 15 entries')
+
+    def test_summarize_pending_skips_empty_string(self):
+        for i in range(15):
+            self.m.append('user', f'turn{i}')
+        result = self.m.summarize_pending(lambda e: '', min_pending=10)
+        self.assertIsNone(result)
+        self.assertEqual(len(self.m.list_summaries()), 0)
+
+    def test_summarize_pending_respects_max_entries(self):
+        for i in range(50):
+            self.m.append('user', f'turn{i}')
+        captured = {}
+        def stub(entries):
+            captured['n'] = len(entries)
+            return 'short'
+        result = self.m.summarize_pending(stub, min_pending=10, max_entries=20)
+        self.assertEqual(captured['n'], 20)
+        self.assertEqual(result['covered'], 20)
+        # Should still have 30 unsummarized after
+        self.assertEqual(len(self.m.unsummarized_log()), 30)
+
     # -- importance --
     def test_append_with_importance(self):
         i = self.m.append('user', 'key decision', importance=2)

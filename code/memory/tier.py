@@ -323,6 +323,29 @@ class MemoryTier:
         self.conn.commit()
         return cur.rowcount > 0
 
+    def summarize_pending(self, summarizer, min_pending: int = 10, level: int = 1, max_entries: int = 100) -> dict | None:
+        '''Auto-summarize unsummarized log entries via a user-supplied callback.
+
+        `summarizer` is a callable: list[dict] -> str. The harness provides this so MemoryTier
+        stays LLM-agnostic. Returns {summary_id, covered} on success, None if nothing to do.
+
+        Usage:
+            def my_summarizer(entries):
+                prompt = "Summarize this conversation:\\n" + "\\n".join(f"[{e['role']}] {e['content']}" for e in entries)
+                return my_llm.generate(prompt)
+
+            result = mem.summarize_pending(my_summarizer, min_pending=20)
+        '''
+        pending = self.unsummarized_log(level=level)
+        if len(pending) < min_pending:
+            return None
+        take = pending[:max_entries]
+        summary_text = summarizer(take)
+        if not isinstance(summary_text, str) or not summary_text.strip():
+            return None
+        sid = self.summarize_section(take[0]['id'], take[-1]['id'], summary_text, level=level)
+        return {'summary_id': sid, 'covered': len(take), 'first_id': take[0]['id'], 'last_id': take[-1]['id']}
+
     def unsummarized_log(self, level: int = 1) -> list[dict]:
         '''Return log entries NOT covered by any summary at the given level.
 
