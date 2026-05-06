@@ -2,6 +2,19 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 16 — v3 cheap-summary sweep — all variants fail
+Tested four cheap block-scoring schemes on 7B-1M at 128k × 3 depths × 2 seeds (vs v2 baseline 6/6):
+- v3a_lsh (16-bit signed random projection): **0/6**
+- v3b_lowrank (16-dim continuous projection + block-MAX): **0/6**
+- v3c_anchor (first-of-block K): **1/6** (lone hit at d=0.5 s=1)
+- v3c_anchor_mid (middle-of-block K): **0/6**
+
+Failure pattern is illuminating: model often gets first 2-4 chars right then garbles (e.g., pwd `LAJH-2AG3` → output `LAU789@X`). Confirms selection IS happening but on wrong blocks → model has *some* of the password's tokens in attention but not the decisive ones.
+
+**Hard finding:** training-free cheap K summaries do NOT preserve needle signal even on a strong long-context base. Only full per-token Q·K + block-MAX (v2) works. SubQ's published architecture is silent on selection mechanism — they either (a) trained it, (b) have efficient sparse kernels for the full Q·K compute (no summary needed), or (c) something undisclosed.
+
+Background experiment: v3-late layers only (bash id `bqkpv0jci`) — testing if cheap summary works when applied surgically to layers 14-27, 21-27, 25-27, in case retrieval lives in late layers and early layers tolerate cheap routing.
+
 ## 2026-05-06 cycle 15 — Option 1 picked, real signal on Qwen2.5-7B-Instruct-1M
 - User picked Option 1 (long-context-trained base) and authorized autonomous work; cron back to ~17min.
 - Probed Qwen2.5-7B-Instruct-1M: max_pos 1010000, rope_theta 10M. Native 1M context. Loaded fine, 15.23 GB weights at bf16.
