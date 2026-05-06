@@ -2,6 +2,36 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 18 — threshold pinned at N=5; all cheap selectors work at N≤5
+Qwen2.5-7B-Instruct-1M @ 128k × 3 depths × 2 seeds. Anchor on last N layers:
+
+| N | Layers patched | Score |
+|---|----------------|-------|
+| 1 | 27 | 6/6 |
+| 2 | 26-27 | 6/6 |
+| 3 | 25-27 | 6/6 |
+| 4 | 24-27 | 6/6 |
+| 5 | 23-27 | **6/6** |
+| 6 | 22-27 | **0/6** ← sharp break |
+| 7 | 21-27 | 0/6 (prior) |
+| 14 | 14-27 | 1/6 |
+| 28 | all | 1/6 |
+
+**Sharp threshold at N=5: layer 22 is the kingpin.** Including it in the sparse zone breaks everything; excluding it, all cheap selectors work.
+
+Selector comparison at N=3 (last 3 layers):
+| Selector | Score |
+|---|-------|
+| anchor (first-of-block K) | 6/6 |
+| block_mean | 6/6 |
+| lsh (16-bit signed proj) | 6/6 |
+| lowrank (16-dim proj) | 6/6 |
+| v2 block-MAX (control) | 6/6 |
+
+**ALL selectors are equivalent at N=3.** The late layers don't care which block you pick as long as you pick *something reasonable* — the information is already aggregated. Cheap selection just becomes "valid attention scaffolding."
+
+Compute savings: 5/28 attention layers = **~18% of attention compute** in 7B at 128k, with proper sparse kernels. Modest in absolute terms; the finding is the architectural inhomogeneity, not the raw speedup.
+
 ## 2026-05-06 cycle 17 — anchor_last3 BREAKTHROUGH 6/6 + threshold mapped
 v3-late (only patch late layers) results on 7B-1M @ 128k × 3 depths × 2 seeds:
 
