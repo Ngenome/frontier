@@ -2,6 +2,20 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 10 — diagnosis sharpens; training-free retrofit firmly falsified
+**Failure mode by length on Qwen2.5-1.5B (12 trials at 32k/64k/128k × 0.1/0.5/0.9):**
+| Length | EXACT | PARTIAL_4plus | NONE |
+|---|---|---|---|
+| 32k | 4 | 1 | 1 |
+| 64k | 4 | 0 | 2 |
+| 128k | 1 | 0 | 5 |
+
+- 32k failure was representation noise (e.g. `'64-LU64T25D'` for `'LU64-T25D'` — right chars wrong format).
+- 128k failure is real dilution-class: model emits `'123456'`, `'456789'`, `'2018.5.16'` — completely lost the needle. Default-pattern hallucination.
+- Targeted v2 sparse-attn at 128k (depths 0.1, 0.5, seeds 2): baseline 0/4 → v2_b256_k8 0/4 → v2_b64_k32 0/4. **No recovery.**
+- **Diagnosis:** at 128k, Qwen2.5-1.5B (trained on 32k) has RoPE-extension breakdown. Q/K projections at positions past training are out-of-distribution. Attention isn't focused on the needle in the FIRST PLACE — sparse-attn can't recover what isn't in the scores.
+- **Implication for our research:** training-free sparse-attn retrofit is dead for this base. Needs either (a) properly YaRN-extended/long-context-trained base, (b) trained routing adapter, or (c) different problem framing entirely.
+
 ## 2026-05-06 cycle 9 — v1+v2 swept; hypothesis falsified
 **v1: block-mean, all layers** — degrades at deep depths (32k d=0.5: 2/2 → 0/2; d=0.7: 2/2 → 0/2). Block-mean over 256 tokens averages away the needle's unique signal. Smaller block (64) helps slightly but doesn't recover.
 **Sanity (k=1, no sink/recent)** — 0/0 across the board, confirming the additive mask + SDPA combination IS actually masking out unselected positions.

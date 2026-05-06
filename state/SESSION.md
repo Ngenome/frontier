@@ -62,21 +62,25 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - v2 (block-MAX): identical to baseline → optimal block selection ≠ recovery → dilution isn't the bottleneck on Qwen2.5-1.5B@32k.
 - Re-read of cycle 5 failures: model has the chars, mangles formatting → representation/decoding noise, not attention focus.
 
-## Cycle 10 — NEXT
-**Goal:** Find a setting where dilution IS the bottleneck (so selection actually helps). Test at lengths past Qwen2.5-1.5B's training horizon.
-1. Re-run needle on Qwen2.5-1.5B at 65536 and 131072 (past its 32k training, so YaRN-style extrapolation territory). Pure baseline only — characterize the failure mode at extreme lengths.
-2. Look at the answers: are they "right characters wrong format" (representation noise) or "completely wrong" (real dilution / out-of-distribution)?
-3. If the failures past 32k are representation-noise type → training-free sparse-attn isn't the move. Document and pivot to: (a) trained sparse routing, OR (b) a different research target (e.g., agent-memory-as-retrieval where we don't compete with model attention, we add a fresh memory tier).
-4. If the failures are clean dilution (model generates random/wrong answers, not formatting errors) → re-run v2 sparse-attn at those lengths; selection has a chance to recover.
-5. Update LOG, commit.
+## Cycle 10 — DONE ✅ (sharper falsification)
+- 128k baseline failures are dilution-class (NONE, hallucinated defaults). Sparse-attn (b256/k8 and b64/k32) STILL doesn't recover (0/4 → 0/4 → 0/4).
+- Root cause at 128k: RoPE extension breaks attention upstream. The K-projection at extended positions is OOD. Selection works on bad scores → still bad.
+- **Training-free sparse-attn retrofit is firmly dead for Qwen-1.5B.**
 
-## Cycle 11 preview (don't start)
-- Whichever direction cycle 10 picks, prototype a v3.
-- v3-a (trained routing): tiny adapter on Q (one Linear) trained to predict needle locations. ~1M params, train on synthetic needle data.
-- v3-b (memory-tier-as-retrieval): build the SubQ-style external KV that the model queries explicitly via tool-use, evaluated on agent traces.
+## Cycle 11 — NEXT (decision cycle, no training)
+**Goal:** Pick the next bet without burning more compute on the dead path. Three live options — pick ONE:
 
-## Honest status
-We've burned 0.35 GPU-hrs and ~3 hours of cycle time. The training-free retrofit hypothesis is now strongly falsified for Qwen-1.5B@32k. **This is real research progress, not failure** — we know what doesn't work and why. Next decision is direction, not just iteration.
+1. **Pivot to a long-context-trained base.** Use Qwen2.5-7B-Instruct (native 128k via YaRN already) or Qwen2.5-14B-Instruct-1M (native 1M context). On these, sparse-attn surgery at 128k+ would test on a model where attention IS pointing at the needle. Pros: keeps the training-free angle. Cons: 7B/14B is bigger; more compute per trial.
+
+2. **Trained routing adapter (v3-a).** Tiny adapter on Q (1 Linear, ~1M params), trained for ~1 hour on synthetic needle data, learns to project queries into a "this is what to retrieve" space. Then run sparse-attn surgery at extended context. Pros: Specifically attacks the OOD-Q/K problem. Cons: gives up the training-free pitch.
+
+3. **Reframe to agent-memory-tier.** Don't try to fix attention. Build an external paged KV/retrieval system that the agent calls via tool-use. Treat the LLM as a context-bounded reasoner that uses the memory tier deliberately. Pros: aligned with user's actual agent-harness work. Cons: less novel, more like RAG-done-right.
+
+**Action this cycle:** read papers/ + SESSION + LOG + the user's reaction (when they next surface). Don't start any of these without a green light — direction matters more than iteration here.
+
+## Honest status (2026-05-06, ~3.5h cycle time, 0.4 GPU-hrs)
+- Strong negative result on training-free sparse-attn for small base models. Documented and reproducible.
+- Without user input, cycle 11 just stalls — the decision is theirs to make. Will write up a clear summary memo for them to react to.
 
 ## Cycle 3+ targets (preview — DO NOT DO YET)
 - Needle-in-haystack at 1k, 4k, 16k context on the loaded hybrid
