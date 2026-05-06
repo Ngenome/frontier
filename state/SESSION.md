@@ -72,7 +72,12 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - v2 block-MAX preserves accuracy → architecture validates.
 - v1 block-mean still corrupts → cheap summary is the bottleneck.
 
-## Cycle 16 — NEXT (the actual research)
+## Cycle 16 — IN PROGRESS (background)
+Background bash ID: `bo2z6m6up`. Output at `/tmp/claude-1000/-home-kelvin-coding-ai-frontier/84c80ea7-a0d2-495d-b085-dc4fab6534b6/tasks/bo2z6m6up.output`. Expected ~13 min. Variants: v3a_lsh, v3b_lowrank, v3c_anchor, v3c_anchor_mid. Each: 6 trials at 128k × 3 depths × 2 seeds.
+
+When next cycle fires, first action: read that output file. Pick best v3 variant, document. Plan next iteration.
+
+## Cycle 16 — original plan (the actual research)
 **Goal:** find a CHEAP block-scoring mechanism that preserves accuracy. Sub-quadratic AND signal-preserving.
 1. **v3-a: signed random projection LSH on K.** Project each K vector to 16 random hyperplanes → sign bits. Block summary = bit-majority within block. Score query similarly, compare in Hamming space. Cost: O(n × 16) for projection, O(n_blocks × 16) for scoring. Cheap. Implement, test on 7B-1M at 128k.
 2. **v3-b: low-rank projection of K to 16-dim, then block-MAX in that space.** Cost: O(n × 16) for projection + O(n × 16) for block-MAX (still has full per-token cost, just on smaller dim). Cheaper than full Q·K (head_dim=128 → 16 = 8x speedup).
