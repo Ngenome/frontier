@@ -2,6 +2,23 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 23 — k_blocks sweep on multi-needle: noisy
+3 seeds × k_blocks ∈ {8,16,24,32} on 4-needle 128k:
+
+| k_blocks | avg_recall |
+|---|---|
+| 8 | 0.58 |
+| 16 | 0.50 |
+| 24 | 0.75 |
+| 32 | 0.50 |
+| baseline | 1.00 |
+
+High inter-seed variance; not monotonic in k. Per-seed: s=0 always 0.50-0.75, s=1 mostly 0.00 (worst), s=2 always 1.00. The selection's failure depends on specific (passwords, depths) configuration, not just k.
+
+Diagnosis: with 4 needles spread at depths ~0.18/0.42/0.58/0.78 in a 131k context, our content-blind block selection (Q · block_max for layers 0-22, anchor for 23-27) sometimes misses 1-2 needles entirely. The per-query top-k is effectively choosing which needle's neighborhood to attend; if Q at decode-step-N is ambiguous about which password slot it's filling, selection picks wrong blocks.
+
+In flight (cycle 24, bash id below): scale N ∈ {1, 2, 3, 4} at k=16 to characterize how recall degrades with needle count.
+
 ## 2026-05-06 cycle 22 — multi-needle exposes real selection weakness
 Built `code/eval/multineedle.py` — 4 distinct passwords at 4 different depths in 128k context. Tests if sparse selection finds *all* needles, not just one.
 
