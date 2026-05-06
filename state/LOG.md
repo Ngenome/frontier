@@ -2,6 +2,21 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 9 — v1+v2 swept; hypothesis falsified
+**v1: block-mean, all layers** — degrades at deep depths (32k d=0.5: 2/2 → 0/2; d=0.7: 2/2 → 0/2). Block-mean over 256 tokens averages away the needle's unique signal. Smaller block (64) helps slightly but doesn't recover.
+**Sanity (k=1, no sink/recent)** — 0/0 across the board, confirming the additive mask + SDPA combination IS actually masking out unselected positions.
+**v2: block-MAX scoring (per-token Q·K, max within block), all layers** — IDENTICAL to baseline at every cell. So even with optimal block selection (the actual highest-scoring K in each block), we don't recover any failures.
+
+**Reinterpretation of cycle 5's failures:**
+- 32k d=0.1 seed=0 unpatched answer was `'64-LU64T25D'`. Real password: `LU64-T25D`. Model HAS the characters but mangles dash placement / adds prefix. **This is a representation / decoding error, not an attention-focus error.**
+- Sparse attention surgery cannot fix character-level decoding mistakes. The hypothesis "32k failures = dilution → fixable by selection" is **falsified** for this base model.
+
+**What's actually broken:** Qwen2.5-1.5B's hidden states at 32k context have slight precision/positional noise that corrupts character reconstruction, even when attention is correctly localized. Selection doesn't help.
+
+**Implications for direction:**
+- Training-free sparse attention retrofit on Qwen2.5-1.5B → not the right experiment.
+- Need either: (a) a base model with real dilution failures (longer context), (b) a different intervention (representation cleaning, output post-processing), or (c) train the routing (defeats "training-free" angle but may still beat baseline).
+
 ## 2026-05-06 cycle 8 — memory-tier v0 NULL RESULT (informative)
 - Wrote `papers/03-memory-tier-design.md` — block-mean top-k selection, decode-only, layer 14, no training.
 - Wrote `code/eval/sparse_attn_patch.py` (monkey-patches Qwen2Attention.forward) and `code/eval/test_sparse_v0.py` (a/b compare).

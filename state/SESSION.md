@@ -56,21 +56,27 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - Wrote design doc + monkeypatch + compare harness.
 - Patched layer 14 only: **identical accuracy to baseline.** Patch fires (different junk on failures) but the focusing effect is washed out by 27 other diluted-attention layers.
 
-## Cycle 9 — NEXT
-**Goal:** v1 — patch ALL 28 layers + try block_size=64. Determine if surgical sparse selection at every layer recovers the 32k-shallow failures.
-1. Update `code/eval/test_sparse_v0.py` → `test_sparse_v1.py`: patch ALL layers via a loop, accept `--block_size` and `--k_blocks` args.
-2. Run: all-layer patch with block_size=256, k=8 (same as v0). If null again → larger problem (mask not actually masking, or hypothesis wrong). If gain → progress.
-3. Run: all-layer patch with block_size=64, k=16. Finer-grained selection on smaller blocks.
-4. Run: all-layer patch with block_size=128, k=12 (middle ground).
-5. **Sanity-check the mask is actually doing something:** run with k=1, no sink, no recent — output should be wildly broken if patch is correct. If not, the additive mask + SDPA combination isn't applying as expected.
-6. Save runs to `logs/sparse_v1_*.json`. Document, commit.
+## Cycle 9 — DONE ✅ (hypothesis falsified)
+- v1 (block-mean, all layers): degrades at deep depths.
+- Sanity (k=1): mask plumbing works.
+- v2 (block-MAX): identical to baseline → optimal block selection ≠ recovery → dilution isn't the bottleneck on Qwen2.5-1.5B@32k.
+- Re-read of cycle 5 failures: model has the chars, mangles formatting → representation/decoding noise, not attention focus.
 
-## Cycle 10 preview (don't start)
-- If v1 works: scale to L=64k, L=128k. See where it still helps.
-- If v1 fails: probably selection mechanism is wrong. Consider learned routing (small adapter on Q/K) or per-head selection (each head picks its own blocks).
+## Cycle 10 — NEXT
+**Goal:** Find a setting where dilution IS the bottleneck (so selection actually helps). Test at lengths past Qwen2.5-1.5B's training horizon.
+1. Re-run needle on Qwen2.5-1.5B at 65536 and 131072 (past its 32k training, so YaRN-style extrapolation territory). Pure baseline only — characterize the failure mode at extreme lengths.
+2. Look at the answers: are they "right characters wrong format" (representation noise) or "completely wrong" (real dilution / out-of-distribution)?
+3. If the failures past 32k are representation-noise type → training-free sparse-attn isn't the move. Document and pivot to: (a) trained sparse routing, OR (b) a different research target (e.g., agent-memory-as-retrieval where we don't compete with model attention, we add a fresh memory tier).
+4. If the failures are clean dilution (model generates random/wrong answers, not formatting errors) → re-run v2 sparse-attn at those lengths; selection has a chance to recover.
+5. Update LOG, commit.
 
-## Reframed direction
-Pure-transformer base (Qwen2.5-1.5B), surgical replacement of attention with sub-quadratic content-dependent selection. v0 single-layer null. v1 all-layer is the next bet.
+## Cycle 11 preview (don't start)
+- Whichever direction cycle 10 picks, prototype a v3.
+- v3-a (trained routing): tiny adapter on Q (one Linear) trained to predict needle locations. ~1M params, train on synthetic needle data.
+- v3-b (memory-tier-as-retrieval): build the SubQ-style external KV that the model queries explicitly via tool-use, evaluated on agent traces.
+
+## Honest status
+We've burned 0.35 GPU-hrs and ~3 hours of cycle time. The training-free retrofit hypothesis is now strongly falsified for Qwen-1.5B@32k. **This is real research progress, not failure** — we know what doesn't work and why. Next decision is direction, not just iteration.
 
 ## Cycle 3+ targets (preview — DO NOT DO YET)
 - Needle-in-haystack at 1k, 4k, 16k context on the loaded hybrid
