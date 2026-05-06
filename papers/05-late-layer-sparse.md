@@ -145,6 +145,23 @@ Failure mode is consistent: when sparse selection misses a needle's block, the m
 
 **Comparison with concurrent work.** SubQ (Subquadratic Inc., May 2026) reports 52.2× prefill speedup at 1M with their proprietary SSA mechanism, trained end-to-end. Our retrofit cannot match a from-scratch trained mechanism at the architectural level (we share the dense layers). What we show is that *some* of the speedup is attainable without any training, by exploiting the layer-wise inhomogeneity that already exists in long-context-trained models.
 
+## Result 9 — Boundary location is model-dependent
+
+Threshold sweep on Qwen2.5-3B-Instruct (36 layers) at 16k context, anchor selector on last N layers:
+
+| N | layers | Score |
+|---|---|---|
+| 1 | 35 | 6/6 |
+| 2 | 34-35 | 5/6 |
+| 3 | 33-35 | 5/6 |
+| 4 | 32-35 | 3/6 |
+| 5 | 31-35 | 1/6 |
+| 6+ | 30-35... | 1/6 |
+
+The boundary is **gradual, not sharp** in 3B. Safe zone is only 1-3 layers (vs 5/28 = 18% in 7B). Boundary location: 7B sits at layer 22/28 (79% depth); 3B sits at ~layer 32/36 (89% depth). Smaller models seem to have less "context shaping" capacity at the top, perhaps because they need more layers per task.
+
+**Implication:** boundary depth is not a constant fraction or absolute layer index — it is model-specific and must be measured. The threshold sweep itself remains the cheap detector. Future work could explore whether attention-entropy gradients or per-layer mutual information predict the boundary without a sweep.
+
 ## Result 8 — Boundary is architectural, not training-specific
 
 Same threshold sweep on **Qwen2.5-7B-Instruct** (non-1M, native 32k context, evaluated at 16k):
