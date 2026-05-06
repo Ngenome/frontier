@@ -2,6 +2,15 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-07 cycle 35 — FlexAttention prefill probe (negative)
+Tried torch 2.10's FlexAttention to convert our content-dependent block-sparse mask into actual prefill speedup. Naive approach: `create_block_mask(mask_mod, ...)` where `mask_mod(b, h, q, kv)` indexes into a Python `selected[q_block, kv_block]` boolean tensor.
+
+OOMs at 128GB during mask construction. The vmap inside `create_block_mask` materializes the full (Q_LEN × KV_LEN) index space when mask_mod uses tensor indexing rather than pure arithmetic.
+
+**Lesson:** FlexAttention's `mask_mod` is intended for arithmetic patterns (sliding window, banded, document-id-based). For content-dependent selection (top-k from precomputed Q·K), the right approach is to **construct a `BlockMask` directly** (populating `kv_num_blocks` and `kv_indices` arrays) without going through `mask_mod`. That's another cycle of work.
+
+For our current scope (memory tier is the user's main need), parking the FlexAttention prefill experiment. The architectural finding stands; real wall-clock prefill speedup needs proper BlockMask construction or a different kernel framework (xformers block-sparse, custom Triton).
+
 ## 2026-05-06 cycle 24 — needle-count sweep: prompt brittleness > selection quality
 N ∈ {1,2,3,4} needles at k=16, 3 seeds each:
 
