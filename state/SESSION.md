@@ -48,19 +48,21 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - **`ibm-ai-platform/Bamba-9B-v2` has 256K native context** — perfect base for our research.
 - Saved SSA reference memory.
 
-## Cycle 7 — NEXT
-**Goal:** Smoke + needle eval on Bamba-9B-v2 at 32k → 128k context lengths. This gives us first hybrid baseline beyond Qwen2.5-3B's 32k ceiling.
-1. Update `code/smoke/03_bamba.py` to use `ibm-ai-platform/Bamba-9B-v2`. Run smoke + verify forward pass at 1k.
-2. Run needle eval on v2 at lengths `4096,16384,32768,65536,131072`, depths `0.1,0.5,0.9`, seeds=2 (30 trials). Save `logs/needle_bamba_v2.json`. **Important:** the eval uses base-completion-style prompts, no chat template — should work.
-3. If needle accuracy degrades sharply past 32k, that's the **prime target for memory-tier intervention** (Bamba's 3 attention layers becoming load-bearing).
-4. Compare Bamba-v2 vs Qwen2.5-3B at 32k. Compute speed difference (Bamba should be slower per-token at short context due to mamba_ssm overhead, but scale better).
-5. Commit, update LOG/SESSION.
+## Cycle 7 — DONE ✅
+- Bamba-9B-v2 loads + runs but base model can't retrieve (0/8 needle hits, all lengths). No instruct variant exists. Self-SFT not in scope right now.
+- Pivoted: **Qwen2.5-1.5B is the primary research target.** Already-shown failures at 32k (confirmed cycle 5) are the signal we need to recover.
 
-## Cycle 8 preview (do not start yet)
-- Write `papers/03-memory-tier-design.md` with concrete numbers from cycles 5-7. Focus: replace Bamba's 3 dense attention layers with a **sub-quadratic content-dependent selection** mechanism. Candidate selection algos: FAISS/IVF-PQ over paged KV (~√n empirical), learned hierarchical routing, top-k via signed-random projection LSH. Decide one for prototyping.
+## Cycle 8 — NEXT
+**Goal:** Begin memory-tier prototype on Qwen2.5-1.5B. Smallest possible MVP that we can measure.
+1. Read `papers/00-recommendation.md` and the SubQ memory; sketch the design tradeoffs.
+2. Write `papers/03-memory-tier-design.md` — focus on: (a) which layer(s) get the memory-tier, (b) what's the *selection mechanism* (must be sub-quadratic per the SubQ critique we accepted), (c) interface — does the memory tier replace attention or augment it, (d) training-free vs trained.
+3. **First MVP candidate:** for ONE attention layer in Qwen2.5-1.5B (probably last or middle layer), add a top-k block-attention pass. The selection is: chunk K/V into blocks of 256 tokens, score each block by a single attention probe (query mean . block-mean), keep top-k blocks, attend densely within those. Cost: O(n / 256) for selection + O(k × 256 × seq_len) for selected attention. With k=8, n=131072: 512 blocks scored + attend over 2048 positions. Sub-quadratic.
+4. Implement as a transformers attention monkeypatch — no model retraining for v0. Measure: does Qwen2.5-1.5B + memory-tier-on-1-layer recover any of the 32k d=0.1 failures it had?
+5. If yes: scale to more layers, more lengths.
+6. If no: examine selection failures, iterate on selection mechanism.
 
-## Reframed direction (2026-05-06, post SubQ blog)
-SubQ's critique of hybrids is correct: dense attention layers are load-bearing. But Bamba-v2 has only **3 attention layers out of 32** — replacing those with sub-quadratic selective attention takes the WHOLE MODEL to ~linear cost. That's a much smaller intervention than a from-scratch SubQ rebuild, and it's tractable with our compute. **This is now the project's unique angle.**
+## Reframed direction
+Pure-transformer base (Qwen2.5-1.5B), surgical replacement of attention with sub-quadratic content-dependent selection. Bamba's 3-attention-layer design INSPIRES the surgical approach but doesn't constrain us. The angle is still: **show that Qwen2.5-1.5B's 32k-shallow failures recover with O(√n)-cost selection** — without retraining.
 
 ## Cycle 3+ targets (preview — DO NOT DO YET)
 - Needle-in-haystack at 1k, 4k, 16k context on the loaded hybrid

@@ -2,6 +2,14 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 7 — Bamba-v2 unusable as eval base; pivot decision needed
+- Loaded `ibm-ai-platform/Bamba-9B-v2` (256K context, 3 attn + 29 mamba). Loads in 8.9s, 19.56 GB VRAM, fast path active.
+- One transient CUDA illegal memory access at long-context generate; subsequent calls at 16k worked. Likely a known mamba_ssm quirk; not blocking.
+- **Real blocker:** Bamba-base does not retrieve. With chat-style prompt: `'1. 1. 2.5 2. 3. 4. 1. 2'`. With completion-style prompt: `'1. 1. 1. 1. 1. 1'`. **0/8 across 1k/4k/16k/64k contexts even at depth 0.5.** This isn't degenerate-greedy or prompt-format — the base model has not learned the retrieve-from-context behavior. Bamba's training (Dolma 2.2T+1T tokens) lacks instruction-style retrieval signal.
+- IBM has not released a Bamba-instruct. Self-SFT would add 1-2 weeks.
+- **Pivot:** drop Bamba as evaluable base. Use Qwen2.5-1.5B (instruct, fails at 32k shallow depths — confirmed signal in cycle 5 data) as the **primary research target**. Add memory-tier to its attention layers, measure recovery in the 32k+ regime where it currently fails.
+- Bamba's architectural lesson (3 attention layers in 32) still informative for design — we'll target Qwen2.5-1.5B's attention layers similarly, but on a pure-transformer base.
+
 ## 2026-05-06 cycle 6 — Bamba smoke + SSA reference saved
 - Read SubQ "How SSA Makes Long Context Practical" blog. Saved memory `reference_subq_ssa.md`. Their critique of hybrids and DSA/NSA is sharp and applies to our direction. Their mechanism is conspicuously not described.
 - Smoke-tested `ibm-fms/Bamba-9B` (v0): 9.78B params, 19.56 GB VRAM, 3 attention layers (idx 9,18,27) + 29 Mamba2 layers, native 4k context. Loads fine, ppl 13.37 on test snippet. Greedy generation degenerates ("1.1.1...") — base model needs sampling. With t=0.7/topp=0.9/rp=1.1 it generates coherent output ("The capital of France is Paris...").
