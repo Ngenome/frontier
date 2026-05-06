@@ -2,6 +2,22 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 20 — sparse zone extends to 11 layers (39% of model)
+Cycle 20 mixed-tier extension on 7B-1M @ 128k:
+
+| Config | Description | Patched | Score |
+|---|---|---|---|
+| E | 18-22 v2 + 23-27 anchor | 10 layers | 6/6 ✅ |
+| H | 17-22 v2 + 23-27 anchor | 11 layers | 6/6 ✅ |
+| F | 22 lowrank + 23-27 anchor | 6 layers | 0/6 |
+| G | 22 lsh + 23-27 anchor | 6 layers | 0/6 |
+
+**Confirmed:** at layer 22, *any* cheap content-independent selection fails (anchor 0/6, lowrank 0/6, lsh 0/6, mean 2/6). Only full Q·K block-MAX passes. But extending the precise (v2 block-MAX) tier deeper into the model preserves accuracy: at 17-22 v2 + 23-27 anchor (11 patched layers, 39%) we still hit 6/6.
+
+This means: **the architectural pattern is clean.** Cheap selection works in the last few "context-bound output shaping" layers. Precise (block-MAX) selection works on most other layers — even if it doesn't save selection compute, it would save attention compute when paired with real sparse kernels (only ~3% of keys attended).
+
+In flight (cycle 21, bash id `b6j83k1oq`): how deep can precise tier extend? Test 10-22, 5-22, and 0-22 v2 + 23-27 anchor.
+
 ## 2026-05-06 cycle 19 — mixed-tier: layer 22 is the retrieval boundary
 Mixed-tier sweep on Qwen2.5-7B-Instruct-1M @ 128k × 3 depths × 2 seeds:
 
