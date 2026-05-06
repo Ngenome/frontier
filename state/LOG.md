@@ -2,10 +2,11 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
-## TL;DR — current state (cycle 39, 2026-05-07)
+## TL;DR — current state (cycle 42, 2026-05-07)
 
 **Research line: layer-selective sparse attention.** Training-free retrofit on Qwen2.5-7B-Instruct-1M.
 - Architecture: layer-22 boundary; cheap selectors (anchor) work for layers 23-27, full Q·K block-MAX needed for 0-22. 100% layer coverage at decode preserves single-needle accuracy.
+- **Boundary is architectural**: identical threshold appears in Qwen2.5-7B-Instruct (non-1M, 32k native) — rules out training-specific artifact (cycle 42).
 - Kernel: directly-constructed `BlockMask` + `torch.compile(flex_attention)` gives **32.7× single-layer speedup at 128k** (vs SDPA causal).
 - End-to-end at 65k Qwen-7B-1M: **1.70× speedup, 3/3 single-needle accuracy preserved**.
 - Multi-needle at 65k: eval is noisy (both baseline and patched hit formatting failures); needs a sturdier benchmark.

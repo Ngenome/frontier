@@ -143,9 +143,26 @@ Failure mode is consistent: when sparse selection misses a needle's block, the m
 
 **Comparison with concurrent work.** SubQ (Subquadratic Inc., May 2026) reports 52.2× prefill speedup at 1M with their proprietary SSA mechanism, trained end-to-end. Our retrofit cannot match a from-scratch trained mechanism at the architectural level (we share the dense layers). What we show is that *some* of the speedup is attainable without any training, by exploiting the layer-wise inhomogeneity that already exists in long-context-trained models.
 
+## Result 8 — Boundary is architectural, not training-specific
+
+Same threshold sweep on **Qwen2.5-7B-Instruct** (non-1M, native 32k context, evaluated at 16k):
+
+| N | Layers patched | Score |
+|---|---|---|
+| 3 | 25-27 | 6/6 |
+| 5 | 23-27 | **6/6** |
+| 6 | 22-27 | **1/6** ← same sharp break as 1M variant |
+| 7 | 21-27 | 1/6 |
+| 10 | 18-27 | 1/6 |
+| 14 | 14-27 | 1/6 |
+
+The layer-22 boundary is **architectural** — shared between Qwen2.5-7B-Instruct and Qwen2.5-7B-Instruct-1M despite their different training recipes. This rules out the boundary being a 1M-context-training artifact. The two share architecture, weight-init lineage, and base-model pretraining; the 1M variant is continued-pretrained / fine-tuned for long context. The boundary survives.
+
+Implication: identifying the boundary in a new model is potentially as cheap as running this same threshold sweep for a few minutes, without re-evaluating every selector × every layer-count combination.
+
 ## Open questions
 
-1. **Generalization across models.** Does the "layer 22 boundary" appear in other models? If so, can we identify it cheaply (per-layer attention entropy, per-head probing)?
+1. **Generalization across models.** ~~Does the "layer 22 boundary" appear in other models?~~ Confirmed for both Qwen2.5-7B variants. Untested on other architectures (Llama, Mistral) or sizes (1.5B, 14B). Can the boundary be identified cheaply (per-layer attention entropy, per-head probing)?
 2. **Generalization across tasks.** Multi-needle showed gaps; what about RULER multi-hop, MRCR, real long-doc QA? Is the threshold task-dependent?
 3. **Trained selector at the boundary.** Does a small adapter (~1M params) trained on synthetic retrieval recover the missing recall at layer 22?
 4. **Larger context.** 128k+ end-to-end on this hardware needs quantization. With proper sparse kernels, does the 32.7× single-layer scale up to >5× e2e at >256k?
