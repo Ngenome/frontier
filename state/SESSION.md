@@ -67,7 +67,22 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - Root cause at 128k: RoPE extension breaks attention upstream. The K-projection at extended positions is OOD. Selection works on bad scores → still bad.
 - **Training-free sparse-attn retrofit is firmly dead for Qwen-1.5B.**
 
-## Cycle 11 — NEXT (decision cycle, no training)
+## Cycle 15 — DONE ✅ (real signal!)
+- Qwen2.5-7B-Instruct-1M (native 1M context) baseline 12/12 at 128k.
+- v2 block-MAX preserves accuracy → architecture validates.
+- v1 block-mean still corrupts → cheap summary is the bottleneck.
+
+## Cycle 16 — NEXT (the actual research)
+**Goal:** find a CHEAP block-scoring mechanism that preserves accuracy. Sub-quadratic AND signal-preserving.
+1. **v3-a: signed random projection LSH on K.** Project each K vector to 16 random hyperplanes → sign bits. Block summary = bit-majority within block. Score query similarly, compare in Hamming space. Cost: O(n × 16) for projection, O(n_blocks × 16) for scoring. Cheap. Implement, test on 7B-1M at 128k.
+2. **v3-b: low-rank projection of K to 16-dim, then block-MAX in that space.** Cost: O(n × 16) for projection + O(n × 16) for block-MAX (still has full per-token cost, just on smaller dim). Cheaper than full Q·K (head_dim=128 → 16 = 8x speedup).
+3. **v3-c: anchor token per block (first or learned-pool).** Take K of first token per block as block summary. Cost: O(n_blocks × head_dim) for scoring. Very cheap. Test if this alone preserves accuracy.
+4. Run all three on 7B-1M at 128k × 3 depths × 2 seeds. Compare against v1 (1/6) and v2 (6/6).
+5. Document; commit.
+
+## Cycle 17 preview (don't start)
+- Whichever v3 wins, scale evaluation: more trials, more lengths, multi-needle.
+- Then real efficiency benchmark: implement the winning selector with proper sparse-attn kernels (FlexAttention) and measure actual latency win at 128k+.
 **Goal:** Pick the next bet without burning more compute on the dead path. Three live options — pick ONE:
 
 1. **Pivot to a long-context-trained base.** Use Qwen2.5-7B-Instruct (native 128k via YaRN already) or Qwen2.5-14B-Instruct-1M (native 1M context). On these, sparse-attn surgery at 128k+ would test on a model where attention IS pointing at the needle. Pros: keeps the training-free angle. Cons: 7B/14B is bigger; more compute per trial.

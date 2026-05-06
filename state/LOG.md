@@ -2,6 +2,14 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 15 — Option 1 picked, real signal on Qwen2.5-7B-Instruct-1M
+- User picked Option 1 (long-context-trained base) and authorized autonomous work; cron back to ~17min.
+- Probed Qwen2.5-7B-Instruct-1M: max_pos 1010000, rope_theta 10M. Native 1M context. Loaded fine, 15.23 GB weights at bf16.
+- **Baseline at 32k/128k: 12/12 perfect.** Couldn't push past 128k due to MLP-intermediate OOM (256k needs 9.7 GB just for one layer's gate_proj output; 7B activations don't fit on L40S past ~150k without quantization).
+- **v2 (block-MAX) at 128k: 6/6 preserved.** Architecture validates on a properly trained base. Latency 32.7s (vs baseline 29.6s, +10% from naive mask construction; v2 is O(n²) by design, just for hypothesis testing).
+- **v1 (block-MEAN) at 128k: 1/6 (b256_k8), 3/6 (b64_k16).** Same dilution failure as on 1.5B. Cheap block summary corrupts the needle even on 7B-1M.
+- **Key finding:** the *idea* (sparse top-k block attention) works; the *cheap summary* (block-mean) doesn't. Bottleneck shifts to: cheaper-than-Q·K block scoring that preserves needle signal.
+
 ## 2026-05-06 cycle 10 — diagnosis sharpens; training-free retrofit firmly falsified
 **Failure mode by length on Qwen2.5-1.5B (12 trials at 32k/64k/128k × 0.1/0.5/0.9):**
 | Length | EXACT | PARTIAL_4plus | NONE |
