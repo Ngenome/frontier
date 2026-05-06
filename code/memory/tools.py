@@ -136,6 +136,27 @@ def tool_specs() -> list[dict]:
                 'required': [],
             },
         },
+        {
+            'name': 'detect_sessions',
+            'description': 'Return all sessions detected from time gaps in the log. Each session has start/end log ids, timestamps, and entry count. Use to navigate "yesterday\'s conversation" or "the session about X".',
+            'input_schema': {
+                'type': 'object',
+                'properties': {'gap_seconds': {'type': 'number', 'description': 'Time gap that starts a new session (default 7200 = 2 hours)', 'default': 7200}},
+                'required': [],
+            },
+        },
+        {
+            'name': 'session_log',
+            'description': 'Return log entries from a specific session (by index, 0=oldest, -1=most recent).',
+            'input_schema': {
+                'type': 'object',
+                'properties': {
+                    'session_idx': {'type': 'integer'},
+                    'gap_seconds': {'type': 'number', 'default': 7200},
+                },
+                'required': ['session_idx'],
+            },
+        },
     ]
 
 
@@ -169,6 +190,10 @@ def dispatch_tool(memory: MemoryTier, name: str, args: dict) -> dict:
             return {'ok': True, 'result': memory.expand_summary(args['summary_id'])}
         elif name == 'unsummarized_log':
             return {'ok': True, 'result': memory.unsummarized_log(args.get('level', 1))}
+        elif name == 'detect_sessions':
+            return {'ok': True, 'result': memory.detect_sessions(args.get('gap_seconds', 7200))}
+        elif name == 'session_log':
+            return {'ok': True, 'result': memory.session_log(args['session_idx'], args.get('gap_seconds', 7200))}
         else:
             return {'ok': False, 'error': f'unknown tool: {name}'}
     except Exception as e:

@@ -7,6 +7,7 @@ Usage:
   python -m memory.inspect <db_path> summaries [--level L]   # summaries (highest level first)
   python -m memory.inspect <db_path> search <query>          # FTS5 search across log+summaries
   python -m memory.inspect <db_path> stats                   # counts + DB size
+  python -m memory.inspect <db_path> sessions [--gap-seconds] # auto-detected sessions by time gap
 '''
 import argparse
 import datetime as _dt
@@ -29,10 +30,12 @@ def _wrap(text: str, indent: int = 4, width: int = 96) -> str:
 
 def cmd_overview(m: MemoryTier):
     s = m.stats()
+    sessions = m.detect_sessions()
     print(f"DB: {m.db_path}  ({s['db_size_bytes']/1024:.1f} KB)")
     print(f"  log entries:    {s['log_count']}")
     print(f"  facts:          {s['facts_count']}")
     print(f"  summaries:      {s['summaries_count']}")
+    print(f"  sessions:       {len(sessions)} (auto-detected, 2h gap)")
     print()
     if s['log_count'] == 0 and s['facts_count'] == 0:
         print('(empty memory)')
@@ -113,10 +116,21 @@ def cmd_search(m: MemoryTier, query: str):
 
 def cmd_stats(m: MemoryTier):
     s = m.stats()
+    sessions = m.detect_sessions()
     print(f"db_size_kb:       {s['db_size_bytes']/1024:.1f}")
     print(f"log_count:        {s['log_count']}")
     print(f"facts_count:      {s['facts_count']}")
     print(f"summaries_count:  {s['summaries_count']}")
+    print(f"sessions_count:   {len(sessions)}")
+
+
+def cmd_sessions(m: MemoryTier, gap_seconds: float):
+    sessions = m.detect_sessions(gap_seconds)
+    if not sessions:
+        print('(no sessions)')
+        return
+    for s in sessions:
+        print(f"#{s['session_idx']}  {_ts(s['start_ts'])} → {_ts(s['end_ts'])}  log[{s['start_log_id']}..{s['end_log_id']}]  {s['n_entries']} entries")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -129,6 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     p_summ = sub.add_parser('summaries'); p_summ.add_argument('--level', type=int, default=None)
     p_search = sub.add_parser('search'); p_search.add_argument('query')
     sub.add_parser('stats')
+    p_sess = sub.add_parser('sessions'); p_sess.add_argument('--gap-seconds', type=float, default=7200.0)
     args = ap.parse_args(argv)
 
     db = Path(args.db)
@@ -151,6 +166,8 @@ def main(argv: list[str] | None = None) -> int:
             cmd_search(m, args.query)
         elif cmd == 'stats':
             cmd_stats(m)
+        elif cmd == 'sessions':
+            cmd_sessions(m, args.gap_seconds)
         else:
             ap.print_help()
             return 2

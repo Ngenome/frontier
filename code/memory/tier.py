@@ -133,6 +133,56 @@ class MemoryTier:
         '''Convenience: log entries since a timestamp.'''
         return self.list_log(since_ts=since_ts, limit=limit)
 
+    # ---- Sessions (auto-detected from time gaps) ----
+
+    def detect_sessions(self, gap_seconds: float = 7200.0) -> list[dict]:
+        '''Return session ranges by detecting time gaps in the log.
+
+        Two consecutive log entries with `ts` more than `gap_seconds` apart start a new session.
+        Returns a list of dicts with start_log_id, end_log_id, start_ts, end_ts, n_entries.
+        Computed on the fly — no persistence — so safe to call any time.
+        '''
+        cur = self.conn.execute('SELECT id, ts FROM log ORDER BY id ASC')
+        rows = cur.fetchall()
+        if not rows:
+            return []
+        sessions = []
+        cur_start_id = rows[0]['id']
+        cur_start_ts = rows[0]['ts']
+        prev_id = cur_start_id
+        prev_ts = cur_start_ts
+        n = 1
+        for r in rows[1:]:
+            if r['ts'] - prev_ts > gap_seconds:
+                sessions.append({'start_log_id': cur_start_id, 'end_log_id': prev_id, 'start_ts': cur_start_ts, 'end_ts': prev_ts, 'n_entries': n})
+                cur_start_id = r['id']
+                cur_start_ts = r['ts']
+                n = 1
+            else:
+                n += 1
+            prev_id = r['id']
+            prev_ts = r['ts']
+        sessions.append({'start_log_id': cur_start_id, 'end_log_id': prev_id, 'start_ts': cur_start_ts, 'end_ts': prev_ts, 'n_entries': n})
+        # Number them oldest-first as session_idx
+        for i, s in enumerate(sessions):
+            s['session_idx'] = i
+        return sessions
+
+    def session_log(self, session_idx: int, gap_seconds: float = 7200.0) -> dict:
+        '''Return log entries for a specific session (by index in detect_sessions output).'''
+        sessions = self.detect_sessions(gap_seconds)
+        if session_idx < 0:
+            session_idx = len(sessions) + session_idx
+        if not (0 <= session_idx < len(sessions)):
+            return {'error': f'session_idx {session_idx} out of range (have {len(sessions)} sessions)'}
+        s = sessions[session_idx]
+        rows = [dict(r) for r in self.conn.execute(
+            'SELECT id, ts, role, content, meta FROM log WHERE id BETWEEN ? AND ? ORDER BY id ASC',
+            (s['start_log_id'], s['end_log_id']),
+        ).fetchall()]
+        s['log_entries'] = [self._unmeta(r) for r in rows]
+        return s
+
     # ---- Structured facts ----
 
     def remember(self, key: str, value: Any, source: str | None = None) -> None:

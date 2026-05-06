@@ -77,6 +77,10 @@ Hierarchical summaries (v1):
 - `expand_summary(summary_id)` — drill down: returns the summary + all log entries it covers
 - `unsummarized_log(level=1)` — log entries not yet covered, so the agent knows what to summarize next
 
+Sessions (v1.1, auto-detected from time gaps):
+- `detect_sessions(gap_seconds=7200)` — list session ranges (oldest first)
+- `session_log(session_idx, gap_seconds=7200)` — full entries from one session (negative idx allowed: -1 = newest)
+
 ## Design choices
 
 - **SQLite** for everything. Single file. Survives restarts. No daemon, no setup.
