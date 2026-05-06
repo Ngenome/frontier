@@ -105,21 +105,23 @@ Method: construct a `BlockMask` directly via `BlockMask.from_kv_blocks(kv_num_bl
 
 **32.7× single-layer speedup over SDPA causal.** This is what makes the architectural result practical.
 
-## Result 6 — End-to-end speedup with full single-needle accuracy
+## Result 6 — End-to-end speedup scales with context
 
 `code/eval/sparse_attn_patch_v4.py` patches all 28 attention layers' prefill to use FlexAttention block-sparse kernel. Selection per q-block (size 128): q-block-mean × per-token-K (head 0) → max within k-block → top-16 blocks per q. Decode (q_len=1) falls back to dense SDPA.
 
-| Config | Acc @ 65k | Avg latency | Speedup |
-|---|---|---|---|
-| Baseline (SDPA) | 3/3 | 10.4 s | 1.0× |
-| v4 (vectorized BlockMask construction) | **3/3** | **6.1 s** | **1.70×** |
+| Context | Baseline (SDPA) | v4 sparse | Speedup | Accuracy |
+|---|---|---|---|---|
+| 65k | 10.4 s | 6.1 s | 1.70× | 3/3 |
+| **96k** | **18.4 s** | **9.0 s** | **2.04×** | **3/3** |
 
-The 32.7× single-layer kernel speedup dilutes to 1.70× wall-clock end-to-end because:
-- MLP and norm time doesn't shrink (fixed cost across all variants).
+Speedup increases with context length. Attention cost scales quadratically while MLP and overhead scale linearly, so sparse attention's relative advantage grows.
+
+The 32.7× single-layer kernel speedup dilutes at the model level because:
+- MLP and norm time doesn't shrink (fixed cost across all variants, scales linearly with seq).
 - BlockMask construction has GPU+CPU overhead per layer.
 - Block scoring is O(n × n_blocks × d) per layer — the architectural cost we accept in exchange for cheaper attention.
 
-We could not test 128k end-to-end on the L40S 46 GB due to MLP-intermediate memory pressure for 7B at this sequence length; quantization or a smaller model is needed for the next step.
+We could not test 128k end-to-end on the L40S 46 GB due to MLP-intermediate memory pressure for 7B at that length; quantization or a smaller model is needed to extend the curve. Extrapolating quadratic-vs-linear from 65k→96k, we'd expect ~3-4× at 256k.
 
 ## Result 7 — Multi-needle exposes selection-quality limits
 
