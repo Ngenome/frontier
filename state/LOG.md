@@ -2,6 +2,13 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 3 — diagnosed mamba-ssm build, retry kicked off
+- First install (cycle 2) failed: pip build-isolation pulled a fresh torch (built against CUDA 13.0) for the build env, mismatching our nvcc 12.8.
+- Diagnosis: `torch.version.cuda` in our installed env is 12.8 ✓, nvcc 12.8 ✓ — so build only fails because of the isolated env.
+- Fix: `pip install --no-build-isolation causal-conv1d mamba-ssm`. Started bg install id `boifpsxvc`. Pre-installed `ninja`, `packaging`, `wheel`.
+- HF token CONFIRMED present at `~/.cache/huggingface/token` (hf_MiMteDbfx...). Gated `meta-llama/Llama-3.2-3B-Instruct` access should work.
+- No HF env vars set; we rely on the token file.
+
 ## 2026-05-06 cycle 2 — hybrid loading recipe identified
 - Read MambaInLlama/mamba/hybrid_wrapper.py + hybrid_mamba_config.py.
 - **Loading recipe:** `MambaTransformerHybridModelWrapper.from_pretrained("JunxiongWang/Llama3.2-Mamba-3B-distill", torch_dtype=bf16, attn_implementation="sdpa")`. Internally: loads vanilla Llama-3.2-3B-Instruct, swaps non-attention layers with `MambaDecoderLayer`, loads trained weights from HF.

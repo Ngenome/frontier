@@ -25,17 +25,22 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - Started mamba-ssm + causal-conv1d install in background (bash id `b78pa2quq`).
 - Open: HF gated access for `meta-llama/Llama-3.2-3B-Instruct`. Need token.
 
-## Cycle 3 — NEXT
-**Goal:** Get hybrid model loaded + first forward pass.
-1. Check background install via `BashOutput b78pa2quq`. If still running, wait next cycle.
-2. If install succeeded: check HF token on GPU — `ssh gpu-l40s 'cat ~/.cache/huggingface/token 2>/dev/null; env | grep -i HF'`. If no token, save a project memory flagging the blocker and switch base to Qwen2.5-3B (non-gated) — distill ourselves on the easier path. (Yes, this changes the plan slightly — but unblocks us.)
-3. If install failed (compile error): try `pip install mamba-ssm --no-build-isolation` or pin a specific version `mamba-ssm==2.2.2`.
-4. Once load works, run `python code/smoke/02_hybrid_baseline.py` and capture: load time, layer breakdown (attn vs mamba), VRAM, fwd ms, ppl.
+## Cycle 3 — DONE ✅
+- Diagnosed cycle-2 install failure: pip build-isolation. Fix = `--no-build-isolation`.
+- HF token confirmed present.
+- Retry install backgrounded as bash id `boifpsxvc` (mamba-ssm + causal-conv1d, no isolation, ~10-20 min).
+
+## Cycle 4 — NEXT
+**Goal:** Verify install, run hybrid smoke test.
+1. Check `BashOutput boifpsxvc`. If still running, wait one more cycle.
+2. If install ok: `ssh gpu-l40s 'source ~/miniconda3/etc/profile.d/conda.sh && conda activate frontier && cd ~/frontier-research && python code/smoke/02_hybrid_baseline.py 2>&1 | tail -50'`.
+3. Capture: load time, layer breakdown (n_attn / n_mamba), VRAM peak, fwd_ms, ppl.
+4. If install failed differently: try `pip install mamba-ssm==2.2.2 causal-conv1d==1.4.0 --no-build-isolation` (pin known-good versions) — these are widely-used pins as of late 2025.
 5. Update LOG.md + SESSION.md, commit.
 
-## Cycle 4 preview (do not start yet)
-- Needle-in-haystack at 1k / 4k / 16k on the hybrid base. Use a synthetic eval (random key in random position, ask model to retrieve).
-- Compare to Qwen2.5-1.5B baseline at same lengths.
+## Cycle 5 preview (do not start yet)
+- Build needle-in-haystack eval. Synthetic: pad context with filler text, embed `"the magic password is X9F2K"` at random depth, ask model to retrieve. Measure accuracy at 1k / 4k / 16k / 32k.
+- Compare hybrid vs Qwen2.5-1.5B baseline.
 
 ## Cycle 3+ targets (preview — DO NOT DO YET)
 - Needle-in-haystack at 1k, 4k, 16k context on the loaded hybrid
