@@ -2,6 +2,26 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-07 cycle 36 — FlexAttention prefill: 32.7× speedup at 128k
+Single-layer attention benchmark on Qwen-7B-shaped Q/K/V at SEQ=131072, BF16, GQA 28q/4kv, head_dim 128:
+
+| Kernel | Latency (ms/iter) |
+|---|---|
+| SDPA causal (baseline) | 611.5 |
+| FlexAttention full (`torch.compile`'d) | 1058.4 |
+| **FlexAttention sparse, 1.55% blocks attended** | **18.7** |
+
+Method: directly construct a `BlockMask` via `BlockMask.from_kv_blocks(kv_num_blocks, kv_indices, ...)` populated with each q-block's selected kv-blocks (4 sink + 4 recent + ~8 random middle blocks per q, simulating top-k=16 content-dependent selection). Bypasses `create_block_mask`'s mask_mod entirely — the OOM from cycle 35 is gone because we never materialize an index space.
+
+Critical: `torch.compile(flex_attention)` is required. Without it, FlexAttention materializes the full score matrix (1.7TB at 128k) and OOMs.
+
+**Implication:** the architectural finding from cycles 18-21 (sparse decode at all layers preserves accuracy on Qwen-7B-1M) now has a viable prefill path. With block-sparse FlashAttention-style kernels via FlexAttention, prefill at 128k drops from ~30s (full dense across 28 layers) to ~1s in principle (28 × 18.7ms ≈ 524ms attention + ~500ms MLP = ~1s).
+
+Caveats:
+- 32.7× speedup is for ATTENTION ONLY. Total inference at long context also has MLP cost, but MLP doesn't scale with context. So this primarily helps very long contexts where attention dominates.
+- Random-index proxy used; real version requires Q·K block scoring beforehand. That step is itself O(n²) unless we use a cheaper summary (cycle 18 showed cheap summaries break selection, but cycle 21 showed that for layers 23-27 cheap is fine).
+- Hybrid plan: layers 0-22 use full Q·K → top-k → sparse attention via FlexAttention. Layers 23-27 use anchor (free) → top-k → same sparse kernel. Selection becomes the bottleneck; attention is now cheap.
+
 ## 2026-05-07 cycle 35 — FlexAttention prefill probe (negative)
 Tried torch 2.10's FlexAttention to convert our content-dependent block-sparse mask into actual prefill speedup. Naive approach: `create_block_mask(mask_mod, ...)` where `mask_mod(b, h, q, kv)` indexes into a Python `selected[q_block, kv_block]` boolean tensor.
 
