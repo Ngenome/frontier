@@ -113,11 +113,30 @@ class MemoryTierTests(unittest.TestCase):
     # -- tools --
     def test_tool_specs_count(self):
         specs = tool_specs()
-        self.assertEqual(len(specs), 14)
+        self.assertEqual(len(specs), 16)
         names = [s['name'] for s in specs]
         for required in ['read_recent', 'search_log', 'remember', 'lookup',
-                         'summarize_section', 'expand_summary', 'detect_sessions']:
+                         'summarize_section', 'expand_summary', 'detect_sessions',
+                         'mark_important', 'read_important']:
             self.assertIn(required, names)
+
+    # -- importance --
+    def test_append_with_importance(self):
+        i = self.m.append('user', 'key decision', importance=2)
+        rows = self.m.read_important(min_importance=2)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['id'], i)
+
+    def test_mark_important_updates(self):
+        i = self.m.append('user', 'something')
+        self.assertEqual(self.m.read_important(), [])
+        self.assertTrue(self.m.mark_important(i, 1))
+        self.assertEqual(len(self.m.read_important()), 1)
+        # idempotent
+        self.assertTrue(self.m.mark_important(i, 2))
+        self.assertEqual(self.m.read_important(min_importance=2)[0]['id'], i)
+        # missing id returns False
+        self.assertFalse(self.m.mark_important(999, 1))
 
     def test_dispatch_unknown_tool(self):
         r = dispatch_tool(self.m, 'nope', {})

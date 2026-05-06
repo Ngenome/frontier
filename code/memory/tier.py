@@ -10,9 +10,11 @@ CREATE TABLE IF NOT EXISTS log (
   ts REAL NOT NULL,
   role TEXT NOT NULL,
   content TEXT NOT NULL,
-  meta TEXT
+  meta TEXT,
+  importance INTEGER DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_log_ts ON log(ts);
+CREATE INDEX IF NOT EXISTS idx_log_importance ON log(importance);
 
 CREATE VIRTUAL TABLE IF NOT EXISTS log_fts USING fts5(
   content, role,
@@ -80,25 +82,49 @@ class MemoryTier:
         self.conn = sqlite3.connect(str(self.db_path))
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
+        # Idempotent migration for older DBs that lack importance column
+        cols = {r['name'] for r in self.conn.execute('PRAGMA table_info(log)').fetchall()}
+        if 'importance' not in cols:
+            self.conn.execute('ALTER TABLE log ADD COLUMN importance INTEGER DEFAULT 0')
+            self.conn.execute('CREATE INDEX IF NOT EXISTS idx_log_importance ON log(importance)')
         self.conn.commit()
 
     # ---- Episodic log ----
 
-    def append(self, role: str, content: str, meta: dict | None = None) -> int:
-        '''Append a turn to the log. Returns new row id.'''
+    def append(self, role: str, content: str, meta: dict | None = None, importance: int = 0) -> int:
+        '''Append a turn to the log. Returns new row id.
+
+        importance: integer flag. 0 = normal, 1 = noteworthy, 2 = key decision/commitment, etc.
+        Higher values are surfaced first by `read_important` and bias `search_log` ranking.
+        '''
         ts = time.time()
         meta_json = json.dumps(meta) if meta else None
         cur = self.conn.execute(
-            'INSERT INTO log (ts, role, content, meta) VALUES (?, ?, ?, ?)',
-            (ts, role, content, meta_json),
+            'INSERT INTO log (ts, role, content, meta, importance) VALUES (?, ?, ?, ?, ?)',
+            (ts, role, content, meta_json, importance),
         )
         self.conn.commit()
         return cur.lastrowid
 
+    def mark_important(self, log_id: int, importance: int = 1) -> bool:
+        '''Update an existing log entry's importance score. Returns True if found.'''
+        cur = self.conn.execute('UPDATE log SET importance = ? WHERE id = ?', (importance, log_id))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def read_important(self, min_importance: int = 1, limit: int = 20) -> list[dict]:
+        '''Return log entries at or above a given importance, newest first.'''
+        rows = [dict(r) for r in self.conn.execute(
+            'SELECT id, ts, role, content, meta, importance FROM log '
+            'WHERE importance >= ? ORDER BY importance DESC, ts DESC LIMIT ?',
+            (min_importance, limit),
+        ).fetchall()]
+        return [self._unmeta(r) for r in rows]
+
     def read_recent(self, n: int = 10) -> list[dict]:
         '''Return the last n log entries (oldest first).'''
         cur = self.conn.execute(
-            'SELECT id, ts, role, content, meta FROM log ORDER BY id DESC LIMIT ?', (n,)
+            'SELECT id, ts, role, content, meta, importance FROM log ORDER BY id DESC LIMIT ?', (n,)
         )
         rows = [dict(r) for r in cur.fetchall()]
         rows.reverse()

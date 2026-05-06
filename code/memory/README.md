@@ -81,6 +81,11 @@ Sessions (v1.1, auto-detected from time gaps):
 - `detect_sessions(gap_seconds=7200)` — list session ranges (oldest first)
 - `session_log(session_idx, gap_seconds=7200)` — full entries from one session (negative idx allowed: -1 = newest)
 
+Importance scoring (v1.2):
+- `append(role, content, meta, importance=0)` — set at write time
+- `mark_important(log_id, importance=1)` — bump after the fact
+- `read_important(min_importance=1, limit)` — surface key decisions/commitments
+
 ## Design choices
 
 - **SQLite** for everything. Single file. Survives restarts. No daemon, no setup.

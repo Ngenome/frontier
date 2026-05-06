@@ -157,6 +157,30 @@ def tool_specs() -> list[dict]:
                 'required': ['session_idx'],
             },
         },
+        {
+            'name': 'mark_important',
+            'description': 'Update an existing log entry importance. Use after a key decision, commitment, or surprising signal so it surfaces in future recall.',
+            'input_schema': {
+                'type': 'object',
+                'properties': {
+                    'log_id': {'type': 'integer'},
+                    'importance': {'type': 'integer', 'description': '0=normal, 1=noteworthy, 2=key decision', 'default': 1},
+                },
+                'required': ['log_id'],
+            },
+        },
+        {
+            'name': 'read_important',
+            'description': 'Return log entries marked as important. Use to recall key decisions/commitments before answering high-stakes questions.',
+            'input_schema': {
+                'type': 'object',
+                'properties': {
+                    'min_importance': {'type': 'integer', 'default': 1},
+                    'limit': {'type': 'integer', 'default': 20},
+                },
+                'required': [],
+            },
+        },
     ]
 
 
@@ -194,6 +218,11 @@ def dispatch_tool(memory: MemoryTier, name: str, args: dict) -> dict:
             return {'ok': True, 'result': memory.detect_sessions(args.get('gap_seconds', 7200))}
         elif name == 'session_log':
             return {'ok': True, 'result': memory.session_log(args['session_idx'], args.get('gap_seconds', 7200))}
+        elif name == 'mark_important':
+            ok = memory.mark_important(args['log_id'], args.get('importance', 1))
+            return {'ok': True, 'result': {'updated': ok}}
+        elif name == 'read_important':
+            return {'ok': True, 'result': memory.read_important(args.get('min_importance', 1), args.get('limit', 20))}
         else:
             return {'ok': False, 'error': f'unknown tool: {name}'}
     except Exception as e:
