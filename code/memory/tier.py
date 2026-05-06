@@ -361,6 +361,91 @@ class MemoryTier:
         ''', (level,)).fetchall()]
         return [self._unmeta(r) for r in rows]
 
+    # ---- Context window builder ----
+
+    def build_context_window(self, char_budget: int = 4000, recent_min: int = 5,
+                             top_summary_levels: int = 2, important_min: int = 1,
+                             tokenizer=None) -> dict:
+        '''Return a memory snapshot fitting within `char_budget` (or token budget if `tokenizer` given).
+
+        Layout strategy (greedy, in priority order):
+          1. All structured facts (usually small).
+          2. Top-level summaries (most abstract first, up to top_summary_levels distinct levels).
+          3. Important entries (>= important_min) — ensures key decisions surface.
+          4. Recent log entries — at least `recent_min` even if budget is tight.
+
+        Returns a dict: {facts, summaries, important, recent, used_chars/used_tokens}.
+        Each section is clipped or omitted to fit the budget.
+        '''
+        used = 0
+        out = {'facts': [], 'summaries': [], 'important': [], 'recent': []}
+
+        def measure(text: str) -> int:
+            if tokenizer is None:
+                return len(text)
+            return len(tokenizer.encode(text)) if hasattr(tokenizer, 'encode') else len(tokenizer(text))
+
+        # 1. Facts
+        for f in self.list_facts():
+            line = f"{f['key']}: {f['value']}"
+            cost = measure(line)
+            if used + cost > char_budget:
+                break
+            out['facts'].append(f)
+            used += cost
+
+        # 2. Top-level summaries
+        sums = self.summary_tree()
+        if sums:
+            max_level = sums[0]['level']
+            min_kept = max(1, max_level - top_summary_levels + 1)
+            for s in sums:
+                if s['level'] < min_kept:
+                    break
+                cost = measure(s['content'])
+                if used + cost > char_budget:
+                    break
+                out['summaries'].append(s)
+                used += cost
+
+        # 3. Important entries (skip ones already covered by recent below — handled later)
+        important_entries = self.read_important(min_importance=important_min, limit=20)
+        important_ids = set()
+        for r in important_entries:
+            cost = measure(f"[{r['role']}] {r['content']}")
+            if used + cost > char_budget:
+                break
+            out['important'].append(r)
+            important_ids.add(r['id'])
+            used += cost
+
+        # 4. Recent log — guaranteed minimum, then more as budget allows
+        recent = self.read_recent(50)
+        # First pass: always include recent_min entries (oldest of those still recent)
+        guaranteed = recent[-recent_min:] if recent_min > 0 else []
+        guaranteed_ids = {r['id'] for r in guaranteed}
+        # Drop important entries already loaded if also in recent_min — avoid duplication
+        for r in guaranteed:
+            if r['id'] in important_ids:
+                continue
+            cost = measure(f"[{r['role']}] {r['content']}")
+            out['recent'].append(r)
+            used += cost  # NOTE: guaranteed even if it pushes over budget
+        # Second pass: fill remaining budget with older recent entries (not yet included)
+        older = recent[:-recent_min] if recent_min > 0 else recent
+        for r in reversed(older):
+            if r['id'] in important_ids or r['id'] in guaranteed_ids:
+                continue
+            cost = measure(f"[{r['role']}] {r['content']}")
+            if used + cost > char_budget:
+                break
+            out['recent'].insert(0, r)  # keep chronological order
+            used += cost
+
+        out['used_chars' if tokenizer is None else 'used_tokens'] = used
+        out['budget'] = char_budget
+        return out
+
     # ---- Stats ----
 
     def stats(self) -> dict:

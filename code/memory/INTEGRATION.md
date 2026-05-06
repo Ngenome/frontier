@@ -63,6 +63,29 @@ These are rules of thumb — tune for your model's context size and your convers
 | level-2 summary every | 4× level-1 summaries | Deep history sessions: 8× |
 | fact-write trigger | After model says "I'll remember that..." or sees an explicit user preference | — |
 
+## Building the prompt prefix within a token/char budget
+
+```python
+ctx = mem.build_context_window(char_budget=4000, recent_min=5)
+# ctx = {'facts': [...], 'summaries': [...], 'important': [...], 'recent': [...], 'used_chars': N, 'budget': 4000}
+```
+
+Strategy is greedy in priority order: facts → top-level summaries → important entries → recent log. `recent_min` guarantees at least N recent turns even if it pushes slightly over budget. Pass a `tokenizer` callable/object (with `.encode()`) for token-accurate counts.
+
+Compose into your prompt:
+
+```python
+def render_prefix(ctx):
+    parts = []
+    if ctx['facts']:
+        parts.append('Known facts:\n' + '\n'.join(f"- {f['key']}: {f['value']}" for f in ctx['facts']))
+    if ctx['summaries']:
+        parts.append('Earlier context:\n' + '\n'.join(f"- (L{s['level']}) {s['content']}" for s in ctx['summaries']))
+    if ctx['important']:
+        parts.append('Key decisions:\n' + '\n'.join(f"- [{r['role']}] {r['content']}" for r in ctx['important']))
+    return '\n\n'.join(parts), [{'role': r['role'], 'content': r['content']} for r in ctx['recent']]
+```
+
 ## Auto-summarization (LLM-agnostic)
 
 Memory tier doesn't ship its own LLM. To auto-summarize on a schedule, supply a callback:

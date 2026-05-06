@@ -170,6 +170,41 @@ class MemoryTierTests(unittest.TestCase):
         # Should still have 30 unsummarized after
         self.assertEqual(len(self.m.unsummarized_log()), 30)
 
+    # -- context window --
+    def test_context_window_empty(self):
+        ctx = self.m.build_context_window(char_budget=1000)
+        self.assertEqual(ctx['facts'], [])
+        self.assertEqual(ctx['summaries'], [])
+        self.assertEqual(ctx['recent'], [])
+
+    def test_context_window_respects_budget(self):
+        for i in range(20):
+            self.m.append('user', 'a' * 50)
+        ctx = self.m.build_context_window(char_budget=300, recent_min=2)
+        # recent_min=2 guaranteed; rest fills budget
+        self.assertGreaterEqual(len(ctx['recent']), 2)
+        # Without recent_min override, used_chars should not exceed budget by much
+        self.assertLess(ctx['used_chars'], 600)  # generous; recent_min may push slightly over
+
+    def test_context_window_includes_facts_first(self):
+        self.m.remember('name', 'Kelvin')
+        self.m.remember('project', 'harness')
+        for i in range(5):
+            self.m.append('user', f't{i}')
+        ctx = self.m.build_context_window(char_budget=10000)
+        self.assertEqual(len(ctx['facts']), 2)
+        self.assertEqual(len(ctx['recent']), 5)
+
+    def test_context_window_important_surfaces(self):
+        for i in range(5):
+            self.m.append('user', f'normal{i}')
+        self.m.append('user', 'KEY DECISION', importance=2)
+        for i in range(5):
+            self.m.append('user', f'normal{i+5}')
+        ctx = self.m.build_context_window(char_budget=10000, important_min=1)
+        self.assertEqual(len(ctx['important']), 1)
+        self.assertEqual(ctx['important'][0]['content'], 'KEY DECISION')
+
     # -- importance --
     def test_append_with_importance(self):
         i = self.m.append('user', 'key decision', importance=2)
