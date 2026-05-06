@@ -119,3 +119,9 @@ python -m memory.inspect agent.db stats            # counts + DB size
 ```
 
 Useful for debugging: see what your agent remembered, what it summarized, what facts it stored.
+
+## Integration
+
+See [INTEGRATION.md](INTEGRATION.md) for the agent-loop pattern, system-prompt templates, and migration notes from naive RAG.
+
+See [examples/agent_loop.py](examples/agent_loop.py) for a minimal end-to-end loop (provider-agnostic; replace the stub `call_llm` with your model).
