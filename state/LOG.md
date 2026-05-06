@@ -2,6 +2,27 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 19 — mixed-tier: layer 22 is the retrieval boundary
+Mixed-tier sweep on Qwen2.5-7B-Instruct-1M @ 128k × 3 depths × 2 seeds:
+
+| Config | Layer 22 | Layers 23-27 | Score |
+|---|---|---|---|
+| A | v2 block-MAX (full Q·K + select) | anchor (cheap) | **6/6** ✅ |
+| B | v2 block-MAX | v2 block-MAX | 6/6 ✅ |
+| C | block_mean (cheap) | anchor (cheap) | 2/6 |
+| D | anchor (cheap) | anchor (cheap) | 0/6 |
+
+**Architectural insight:** Layer 22 has TWO non-substitutable requirements: (1) *which* blocks to attend to must be content-dependent (block-mean's averaging fails — config C), (2) but the actual attention restricted to those blocks works fine. Cheap content-independent selection (anchor) at layer 22 catastrophically loses retrieval (D). Once layer 22 has selected correctly, layers 23-27 become content-tolerant — anchor scaffold suffices.
+
+**Practical pattern emerged: graduated sparse tier**
+- Layers 0-21: dense attention (full)
+- Layer 22: precise selection (full Q·K + block-MAX, or eventually a learned cheap selector)
+- Layers 23-27: any cheap scaffold (anchor / lsh / lowrank / mean — all 6/6 at N=3)
+
+This extends the sparse zone from 5 → 6 layers and gives a clean architectural narrative: there's a "retrieval boundary" between content-extraction (layers 0-22) and context-bound output shaping (layers 23-27).
+
+Open: how far down can the precise-selection tier extend? E.g., layers 18-22 with v2 block-MAX + 23-27 anchor. With proper sparse kernels (FlashAttention block-sparse), block-MAX layers also save compute since only ~3% of keys (k=8 + sink/recent blocks of 256 = 4096 attended out of 128k positions) are actually used.
+
 ## 2026-05-06 cycle 18 — threshold pinned at N=5; all cheap selectors work at N≤5
 Qwen2.5-7B-Instruct-1M @ 128k × 3 depths × 2 seeds. Anchor on last N layers:
 

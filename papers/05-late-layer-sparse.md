@@ -60,11 +60,29 @@ For a long-context-trained transformer (Qwen2.5-7B-Instruct-1M, native 1M contex
 - Single model. The exact threshold (N=5 here) likely shifts with architecture and training distribution.
 - The 18% savings is purely an attention-FLOPs accounting; no real sparse-attention kernel implemented yet, so wall-clock latency doesn't reflect this in our measurements.
 
+## Mixed-tier result (added cycle 19)
+| Config | Layer 22 | Layers 23-27 | Score |
+|---|---|---|---|
+| A | v2 block-MAX | anchor | **6/6** |
+| B | v2 block-MAX | v2 block-MAX | 6/6 |
+| C | block_mean | anchor | 2/6 |
+| D | anchor | anchor | 0/6 |
+
+**Layer 22 requires content-dependent selection (block-MAX), not just any selection.** Once it selects correctly, layers 23-27 are content-tolerant — anchor scaffold suffices. Block-mean at layer 22 doesn't capture the needle's signal (config C → 2/6, fail mode is character-level corruption).
+
+This yields a **graduated sparse tier**:
+- Layers 0-21: dense attention.
+- Layer 22 (boundary): precise content-dependent selection (block-MAX via full Q·K, or a trained cheap proxy).
+- Layers 23-27: any cheap scaffold.
+
+In compute-FLOPs accounting with proper block-sparse attention kernels: layers 23-27 attend ~3% of keys (k=8 + sink + recent blocks at 128k); layer 22 attends ~3% as well (after selection). Layers 0-21 attend 100%. Total attention compute savings vs dense: 6 × 0.97 / 28 ≈ **20%**.
+
 ## Open questions
-1. Is layer 22 special (single kingpin) or is it just where cumulative early-layer-info-extraction reaches saturation? Mixed-tier experiment (in flight as of this writing) tests: layers 23-27 cheap + layer 22 with full-Q·K block-MAX.
+1. How far down can the precise-selection tier extend? Layers 18-22 v2 + 23-27 anchor — does that hold?
 2. Does the threshold scale with model size? With context length?
 3. Does the threshold shift with task type (single-hop vs multi-hop)?
-4. Can a real sparse-attention kernel cash in the 18% theoretical savings?
+4. Can a real sparse-attention kernel cash in the theoretical savings?
+5. Does a small (~1M-param) trained selector replace v2's full-Q·K at layer 22 while preserving accuracy?
 
 ## Compute
 1× NVIDIA L40S, 46 GB VRAM, bf16 inference. ~1.5 GPU-hours total to date (cycles 15-18). Used PYTORCH_ALLOC_CONF=expandable_segments:True for 128k-context inference.
