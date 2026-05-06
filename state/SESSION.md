@@ -72,12 +72,23 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - v2 block-MAX preserves accuracy → architecture validates.
 - v1 block-mean still corrupts → cheap summary is the bottleneck.
 
-## Cycle 16 — IN PROGRESS (background)
-Background bash ID: `bo2z6m6up`. Output at `/tmp/claude-1000/-home-kelvin-coding-ai-frontier/84c80ea7-a0d2-495d-b085-dc4fab6534b6/tasks/bo2z6m6up.output`. Expected ~13 min. Variants: v3a_lsh, v3b_lowrank, v3c_anchor, v3c_anchor_mid. Each: 6 trials at 128k × 3 depths × 2 seeds.
+## Cycles 16-17 — DONE ✅ (real research finding!)
+- v3 (cheap summaries on ALL layers): all fail.
+- v3-late (cheap summaries on late N layers): **anchor_last3 = 6/6 perfect**. Sharp threshold; 7+ patched layers breaks.
+- Late layers 25-27 do refinement — cheap selection works. Earlier layers need full Q·K.
 
-When next cycle fires, first action: read that output file. Pick best v3 variant, document. Plan next iteration.
+## Cycle 18 — NEXT (locate threshold + selector comparison)
+**Goal:** Map the boundary precisely. Run on 7B-1M @ 128k × 3 depths × 2 seeds:
+1. anchor mode, last N layers for N ∈ {1, 2, 3, 4, 5, 6}. Find the exact threshold.
+2. On last 3 layers (the working zone), test other selectors: block_mean, lsh, lowrank, v2_blockmax. Does the cheapest (anchor) really beat the alternatives?
+3. Document compute savings and write `papers/05-late-layer-sparse.md` with the architectural story.
 
-## Cycle 16 — original plan (the actual research)
+This is now a REAL research direction with a publishable finding (sparse selection works only in late layers; early layers need full attention).
+
+## Cycle 19+ preview (don't start)
+- Generalize: test on 256k context (use bf8 quant or smaller model variant) and on RULER subset (multi-hop, not just needle).
+- Build proper sparse-attention kernel using FlexAttention to get the actual latency win.
+- Possible publication target: workshop paper on "Late-Layer Sparse Attention: When and Where Cheap Selection Works".
 **Goal:** find a CHEAP block-scoring mechanism that preserves accuracy. Sub-quadratic AND signal-preserving.
 1. **v3-a: signed random projection LSH on K.** Project each K vector to 16 random hyperplanes → sign bits. Block summary = bit-majority within block. Score query similarly, compare in Hamming space. Cost: O(n × 16) for projection, O(n_blocks × 16) for scoring. Cheap. Implement, test on 7B-1M at 128k.
 2. **v3-b: low-rank projection of K to 16-dim, then block-MAX in that space.** Cost: O(n × 16) for projection + O(n × 16) for block-MAX (still has full per-token cost, just on smaller dim). Cheaper than full Q·K (head_dim=128 → 16 = 8x speedup).

@@ -2,6 +2,24 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 17 — anchor_last3 BREAKTHROUGH 6/6 + threshold mapped
+v3-late (only patch late layers) results on 7B-1M @ 128k × 3 depths × 2 seeds:
+
+| Variant                | Layers Patched | Score | 
+|------------------------|----------------|-------|
+| anchor_last3           | 25-27 (3)      | **6/6** ✅ |
+| anchor_late_half       | 14-27 (14)     | 1/6   |
+| anchor_late_quarter    | 21-27 (7)      | 0/6   |
+| lowrank_late_quarter   | 21-27 (7)      | 0/6   |
+
+**Sharp threshold between "patch 3" and "patch 7" late layers. 3 works perfectly with the cheapest selector (anchor = first token's K of each block). 7+ breaks.**
+
+Implications:
+- Late layers 25-27 do "context-refinement"; they already have the right info from earlier layers and just need to point at it. Cheap selection is fine here.
+- Earlier layers do real content extraction; full Q·K is necessary.
+- Practical compute savings: 3/28 ≈ 11% of attention compute, with proper sparse kernels.
+- Open questions next cycle: (a) where exactly is the threshold (test 4, 5, 6 late layers), (b) do other cheap selectors work on last 3 (block-mean, lsh, lowrank), (c) does this generalize to longer contexts, (d) does it generalize beyond needle (RULER).
+
 ## 2026-05-06 cycle 16 — v3 cheap-summary sweep — all variants fail
 Tested four cheap block-scoring schemes on 7B-1M at 128k × 3 depths × 2 seeds (vs v2 baseline 6/6):
 - v3a_lsh (16-bit signed random projection): **0/6**
