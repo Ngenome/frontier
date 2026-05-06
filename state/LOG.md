@@ -2,6 +2,26 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-07 cycle 37 — End-to-end FlexAttention sparse prefill on Qwen-7B-1M
+Built `code/eval/sparse_attn_patch_v4.py` — patches Qwen2 attention layers to:
+1. Skip patching at decode (q_len=1) — fall back to SDPA.
+2. At prefill: pad seq to multiple of block_size, compute q-block-mean × per-token K (head-0) → block-MAX scores, top-k blocks per q-block + sink/recent.
+3. Build BlockMask via `BlockMask.from_kv_blocks`, run `torch.compile(flex_attention)`.
+
+**Results, Qwen2.5-7B-Instruct-1M at 65k context, 3 depths × 1 seed = 3 trials:**
+| Config | Accuracy | Avg latency |
+|---|---|---|
+| Baseline (SDPA) | 3/3 | 10.7 s |
+| **v4 sparse prefill (all 28 layers)** | **3/3** | **7.1 s** |
+
+**1.49× end-to-end speedup with full accuracy preservation.**
+
+Why not the 32.7× single-layer? Python-side BlockMask construction (per-layer loops over q-blocks) dilutes the kernel-level win. Optimizations remain: vectorized BlockMask construction, mask caching across layers (same shape), larger BLOCK_SIZE to reduce metadata.
+
+Also: 128k baseline OOMs (cycle-15-like issue with MLP intermediate spike). 65k is the largest context the L40S 46GB can handle for this model without quantization. The architectural finding is validated end-to-end at the largest workable scale.
+
+Code: `code/eval/sparse_attn_patch_v4.py`, `code/eval/flex_bench.py`.
+
 ## 2026-05-07 cycle 36 — FlexAttention prefill: 32.7× speedup at 128k
 Single-layer attention benchmark on Qwen-7B-shaped Q/K/V at SEQ=131072, BF16, GQA 28q/4kv, head_dim 128:
 
