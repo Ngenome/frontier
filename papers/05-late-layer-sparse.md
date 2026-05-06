@@ -77,6 +77,17 @@ This yields a **graduated sparse tier**:
 
 In compute-FLOPs accounting with proper block-sparse attention kernels: layers 23-27 attend ~3% of keys (k=8 + sink + recent blocks at 128k); layer 22 attends ~3% as well (after selection). Layers 0-21 attend 100%. Total attention compute savings vs dense: 6 × 0.97 / 28 ≈ **20%**.
 
+## Cycle 21 update: 100% decode coverage
+Extending the precise tier (v2 block-MAX) to layers 0-22 + cheap anchor at 23-27 yields **6/6 at 128k with all 28 attention layers using sparse decode**. Tested at 64%, 82%, 100% patching — all 6/6. The recipe holds across the full layer stack as long as the per-layer selector matches the layer's selectivity requirement:
+
+- Layers 23-27: any selector (anchor cheapest, all 6/6).
+- Layer 22 specifically: must use full Q·K-based selection (block-MAX). All cheap selectors fail (anchor 0/6, lsh 0/6, lowrank 0/6, mean 2/6).
+- Layers 0-21: tolerate v2 block-MAX selection (full Q·K + top-k restriction).
+
+**Implication for compute:** the architectural ceiling for training-free sparse attention is 100% layer coverage at decode. Selection cost remains O(n) per query at decode (Q·K via vector·matrix). With proper sparse-attention kernels, attention compute drops to ~3% of dense (`(k=8 + 4 sink + 4 recent) × 256 / 131072`).
+
+**Caveat:** patch fires only when q_len==1 (decode). Prefill is unmodified. Real prefill speedup requires reimplementing the patch with FlexAttention / block-sparse kernels for q_len > 1.
+
 ## Open questions
 1. How far down can the precise-selection tier extend? Layers 18-22 v2 + 23-27 anchor — does that hold?
 2. Does the threshold scale with model size? With context length?

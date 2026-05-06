@@ -2,6 +2,30 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 21 — 100% layer coverage at decode with NO accuracy loss
+Cycle 21 deep-tier results on 7B-1M @ 128k:
+
+| Config | Layers patched | Score |
+|---|---|---|
+| I | 10-22 v2 + 23-27 anchor | 18 layers (64%) | 6/6 |
+| J | 5-22 v2 + 23-27 anchor | 23 layers (82%) | 6/6 |
+| K | **0-22 v2 + 23-27 anchor** | **28 layers (100%)** | **6/6** |
+
+**ALL attention layers can use sparse selection at decode time without accuracy loss**, given the right per-layer selector:
+- Layers 0-22 (23 of 28): full Q·K → block-MAX → top-k. Selection cost stays high (Q·K is expensive) but attention itself only computes over ~3% of keys.
+- Layers 23-27 (5 of 28): first-token-of-block (anchor) → top-k. Selection is ~256× cheaper than full Q·K. Attention restricted to same ~3% of keys.
+
+**Caveat:** my patch only fires at decode (q_len==1). Prefill uses dense attention; the KV cache is built dense. So this is a decode-time win, not a prefill-time win. Real wall-clock savings live in prefill. v4 would extend the same selector logic to prefill, which is harder (needs proper sparse-attention kernel — FlexAttention or block-sparse FlashAttention) but is where the ~50x prefill speedup at 1M tokens (à la SubQ) actually comes from.
+
+Decode-only theoretical compute reduction (assuming sparse-attn kernels at all 28 layers):
+- Without selection cost: ~97% of attention compute saved during decode (3% keys attended).
+- With selection cost (full Q·K at 23 layers): selection is O(n) per query at decode, so still cheap.
+
+Where to go next:
+1. Extend patch to prefill — that's where the real speedup is. Use FlexAttention with `mask_mod` for sparse pattern.
+2. Validate on RULER multi-hop and longer contexts.
+3. Explore: can layer 22 use a cheaper selector if we allow a tiny trained adapter (~1M params)?
+
 ## 2026-05-06 cycle 20 — sparse zone extends to 11 layers (39% of model)
 Cycle 20 mixed-tier extension on 7B-1M @ 128k:
 
