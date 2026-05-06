@@ -2,6 +2,21 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 22 — multi-needle exposes real selection weakness
+Built `code/eval/multineedle.py` — 4 distinct passwords at 4 different depths in 128k context. Tests if sparse selection finds *all* needles, not just one.
+
+| Config | Avg recall (4 needles, 2 seeds) |
+|---|---|
+| Baseline (dense) | **1.00** (8/8) |
+| Sparse 0-22 v2 + 23-27 anchor, k=8 | 0.25 (2/8) |
+| Sparse same, k=16 | 0.75 (6/8) |
+
+Single-needle was misleading — multi-needle is the real test. With k=8 (single-needle's parameter), sparse decode gets only 25% recall on 4 needles. Doubling to k=16 jumps to 75%.
+
+Failure mode: model fixates on one needle, repeats it for subsequent slots (e.g., `'1WK3D-EGZD, password #2: 1WK3D-EGZD, password #3: 5DHQ-D3DQ, password #4: 1WK3D-EGZD'`). Likely a greedy-decoding pathology in the patched model — not pure selection failure since the same prompt with k=16 sometimes recovers fully.
+
+In flight (cycle 23, bash id `bb471liqh`): k_blocks ∈ {8, 16, 24, 32}, 3 seeds each. Want to find recall vs sparsity tradeoff. With k=32, attended fraction = (32+8)*256/131k = 7.8%. Higher recall expected.
+
 ## 2026-05-06 cycle 21 — 100% layer coverage at decode with NO accuracy loss
 Cycle 21 deep-tier results on 7B-1M @ 128k:
 
