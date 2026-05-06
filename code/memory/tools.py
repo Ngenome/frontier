@@ -78,6 +78,64 @@ def tool_specs() -> list[dict]:
             'description': 'Return all stored structured facts.',
             'input_schema': {'type': 'object', 'properties': {}, 'required': []},
         },
+        {
+            'name': 'summarize_section',
+            'description': 'Store a summary you (the agent) composed for a span of log entries. Use level=1 for direct rollups of log turns, level=2 for rollups of larger spans, etc.',
+            'input_schema': {
+                'type': 'object',
+                'properties': {
+                    'start_log_id': {'type': 'integer'},
+                    'end_log_id': {'type': 'integer'},
+                    'content': {'type': 'string', 'description': 'Your summary text.'},
+                    'level': {'type': 'integer', 'default': 1},
+                },
+                'required': ['start_log_id', 'end_log_id', 'content'],
+            },
+        },
+        {
+            'name': 'list_summaries',
+            'description': 'List summaries, optionally filtered by level and/or time range.',
+            'input_schema': {
+                'type': 'object',
+                'properties': {
+                    'level': {'type': 'integer'},
+                    'since_ts': {'type': 'number'},
+                    'until_ts': {'type': 'number'},
+                    'limit': {'type': 'integer', 'default': 50},
+                },
+                'required': [],
+            },
+        },
+        {
+            'name': 'search_summaries',
+            'description': 'Keyword search across summary content. Use for fast top-down recall before drilling into raw log entries.',
+            'input_schema': {
+                'type': 'object',
+                'properties': {
+                    'query': {'type': 'string'},
+                    'limit': {'type': 'integer', 'default': 20},
+                },
+                'required': ['query'],
+            },
+        },
+        {
+            'name': 'expand_summary',
+            'description': 'Drill down: return the summary plus all log entries it covers.',
+            'input_schema': {
+                'type': 'object',
+                'properties': {'summary_id': {'type': 'integer'}},
+                'required': ['summary_id'],
+            },
+        },
+        {
+            'name': 'unsummarized_log',
+            'description': 'Return log entries NOT yet covered by any summary at the given level (default 1). Use to figure out what new content needs summarizing.',
+            'input_schema': {
+                'type': 'object',
+                'properties': {'level': {'type': 'integer', 'default': 1}},
+                'required': [],
+            },
+        },
     ]
 
 
@@ -100,6 +158,17 @@ def dispatch_tool(memory: MemoryTier, name: str, args: dict) -> dict:
             return {'ok': True, 'result': {'forgotten': args['key'], 'existed': existed}}
         elif name == 'list_facts':
             return {'ok': True, 'result': memory.list_facts()}
+        elif name == 'summarize_section':
+            sid = memory.summarize_section(args['start_log_id'], args['end_log_id'], args['content'], args.get('level', 1))
+            return {'ok': True, 'result': {'summary_id': sid}}
+        elif name == 'list_summaries':
+            return {'ok': True, 'result': memory.list_summaries(args.get('level'), args.get('since_ts'), args.get('until_ts'), args.get('limit', 50))}
+        elif name == 'search_summaries':
+            return {'ok': True, 'result': memory.search_summaries(args['query'], args.get('limit', 20))}
+        elif name == 'expand_summary':
+            return {'ok': True, 'result': memory.expand_summary(args['summary_id'])}
+        elif name == 'unsummarized_log':
+            return {'ok': True, 'result': memory.unsummarized_log(args.get('level', 1))}
         else:
             return {'ok': False, 'error': f'unknown tool: {name}'}
     except Exception as e:

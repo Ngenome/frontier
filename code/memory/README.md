@@ -57,14 +57,25 @@ result = dispatch_tool(mem, tool_name, tool_args)
 # => {'ok': True, 'result': ...} or {'ok': False, 'error': ...}
 ```
 
-Tools registered:
+Tools registered (12):
+
+Episodic log (v0):
 - `read_recent(n)` — last N turns
 - `search_log(query, limit)` — FTS5 keyword search across log
 - `whats_new(since_ts, limit)` — entries since a timestamp
+
+Structured facts (v0):
 - `remember(key, value, source?)` — store fact
 - `lookup(key)` — retrieve fact
 - `forget(key)` — delete fact
 - `list_facts()` — all facts
+
+Hierarchical summaries (v1):
+- `summarize_section(start_log_id, end_log_id, content, level=1)` — agent stores its own summary
+- `list_summaries(level?, since_ts?, until_ts?, limit)` — listed by start position
+- `search_summaries(query, limit)` — FTS5 over summaries
+- `expand_summary(summary_id)` — drill down: returns the summary + all log entries it covers
+- `unsummarized_log(level=1)` — log entries not yet covered, so the agent knows what to summarize next
 
 ## Design choices
 
@@ -76,11 +87,15 @@ Tools registered:
 
 ## Roadmap
 
-v1 (next): hierarchical summaries (per-session, per-day) generated on-demand by the agent's own LLM. Stores summary text in a separate table so `summarize_history(time_range)` is one SQL lookup, not a re-summarization.
+✅ **v0** — episodic log + facts + FTS5 search + tool API (cycle 25)
+
+✅ **v1** — agent-driven hierarchical summaries with drill-down via `expand_summary` (cycle 26)
 
 v2: optional sentence-embedding index over log content (sentence-transformers + sqlite-vss or faiss). Use only when keyword search misses semantic matches.
 
 v3: importance scoring — the agent flags high-priority log entries; recall prefers them. Avoids "drowning in low-value chatter."
+
+v4: time-bucketed automatic session detection — group log entries into sessions by time gaps, expose as a session-level abstraction even before the agent has summarized them.
 
 ## Smoke test
 

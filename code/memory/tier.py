@@ -36,6 +36,35 @@ CREATE TABLE IF NOT EXISTS facts (
   ts REAL NOT NULL,
   source TEXT
 );
+
+CREATE TABLE IF NOT EXISTS summaries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  level INTEGER NOT NULL,
+  start_log_id INTEGER NOT NULL,
+  end_log_id INTEGER NOT NULL,
+  content TEXT NOT NULL,
+  ts REAL NOT NULL,
+  meta TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_summ_level ON summaries(level);
+CREATE INDEX IF NOT EXISTS idx_summ_ts ON summaries(ts);
+CREATE INDEX IF NOT EXISTS idx_summ_range ON summaries(start_log_id, end_log_id);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS summaries_fts USING fts5(
+  content,
+  content='summaries', content_rowid='id',
+  tokenize='porter unicode61'
+);
+CREATE TRIGGER IF NOT EXISTS summ_ai AFTER INSERT ON summaries BEGIN
+  INSERT INTO summaries_fts(rowid, content) VALUES (new.id, new.content);
+END;
+CREATE TRIGGER IF NOT EXISTS summ_ad AFTER DELETE ON summaries BEGIN
+  INSERT INTO summaries_fts(summaries_fts, rowid, content) VALUES ('delete', old.id, old.content);
+END;
+CREATE TRIGGER IF NOT EXISTS summ_au AFTER UPDATE ON summaries BEGIN
+  INSERT INTO summaries_fts(summaries_fts, rowid, content) VALUES ('delete', old.id, old.content);
+  INSERT INTO summaries_fts(rowid, content) VALUES (new.id, new.content);
+END;
 '''
 
 
@@ -136,12 +165,110 @@ class MemoryTier:
             r['value'] = json.loads(r['value'])
         return rows
 
+    # ---- Hierarchical summaries (agent-driven) ----
+
+    def summarize_section(self, start_log_id: int, end_log_id: int, content: str, level: int = 1, meta: dict | None = None) -> int:
+        '''Store a summary covering log entries [start_log_id, end_log_id] at a given abstraction level.
+
+        The agent provides the summary text via its own LLM. Level 1 summaries cover raw log entries;
+        level 2 summaries cover larger spans (typically grouping level-1 summaries' ranges); etc.
+        Returns the new summary id.
+        '''
+        if start_log_id > end_log_id:
+            raise ValueError(f'start_log_id ({start_log_id}) > end_log_id ({end_log_id})')
+        if level < 1:
+            raise ValueError(f'level must be >= 1, got {level}')
+        meta_json = json.dumps(meta) if meta else None
+        cur = self.conn.execute(
+            'INSERT INTO summaries (level, start_log_id, end_log_id, content, ts, meta) VALUES (?, ?, ?, ?, ?, ?)',
+            (level, start_log_id, end_log_id, content, time.time(), meta_json),
+        )
+        self.conn.commit()
+        return cur.lastrowid
+
+    def list_summaries(self, level: int | None = None, since_ts: float | None = None, until_ts: float | None = None, limit: int = 50) -> list[dict]:
+        '''List summaries, optionally filtered by level and/or creation time.'''
+        q = 'SELECT id, level, start_log_id, end_log_id, content, ts, meta FROM summaries WHERE 1=1'
+        args = []
+        if level is not None:
+            q += ' AND level = ?'; args.append(level)
+        if since_ts is not None:
+            q += ' AND ts >= ?'; args.append(since_ts)
+        if until_ts is not None:
+            q += ' AND ts <= ?'; args.append(until_ts)
+        q += ' ORDER BY start_log_id ASC LIMIT ?'; args.append(limit)
+        rows = [dict(r) for r in self.conn.execute(q, args).fetchall()]
+        return [self._unmeta(r) for r in rows]
+
+    def search_summaries(self, query: str, limit: int = 20) -> list[dict]:
+        '''FTS5 keyword search over summary content.'''
+        cur = self.conn.execute(
+            '''SELECT s.id, s.level, s.start_log_id, s.end_log_id, s.content, s.ts, s.meta, summaries_fts.rank
+               FROM summaries_fts JOIN summaries s ON s.id = summaries_fts.rowid
+               WHERE summaries_fts MATCH ?
+               ORDER BY summaries_fts.rank
+               LIMIT ?''',
+            (query, limit),
+        )
+        rows = [dict(r) for r in cur.fetchall()]
+        return [self._unmeta(r) for r in rows]
+
+    def expand_summary(self, summary_id: int) -> dict:
+        '''Return the summary plus all log entries it covers.'''
+        cur = self.conn.execute(
+            'SELECT id, level, start_log_id, end_log_id, content, ts, meta FROM summaries WHERE id = ?',
+            (summary_id,),
+        )
+        row = cur.fetchone()
+        if row is None:
+            return {'error': f'summary {summary_id} not found'}
+        s = self._unmeta(dict(row))
+        log_rows = [dict(r) for r in self.conn.execute(
+            'SELECT id, ts, role, content, meta FROM log WHERE id BETWEEN ? AND ? ORDER BY id ASC',
+            (s['start_log_id'], s['end_log_id']),
+        ).fetchall()]
+        s['log_entries'] = [self._unmeta(r) for r in log_rows]
+        return s
+
+    def summary_tree(self) -> list[dict]:
+        '''Hierarchical view: summaries grouped by level (highest first), with overlap info.
+
+        Higher levels go first (most abstract). Useful for an agent doing top-down recall.
+        '''
+        rows = [dict(r) for r in self.conn.execute(
+            'SELECT id, level, start_log_id, end_log_id, content, ts FROM summaries '
+            'ORDER BY level DESC, start_log_id ASC'
+        ).fetchall()]
+        return rows
+
+    def delete_summary(self, summary_id: int) -> bool:
+        '''Remove a summary by id.'''
+        cur = self.conn.execute('DELETE FROM summaries WHERE id = ?', (summary_id,))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def unsummarized_log(self, level: int = 1) -> list[dict]:
+        '''Return log entries NOT covered by any summary at the given level.
+
+        Useful for an agent to know what new content needs summarizing. Defaults to level 1.
+        '''
+        rows = [dict(r) for r in self.conn.execute('''
+            SELECT id, ts, role, content, meta FROM log
+            WHERE id NOT IN (
+              SELECT log.id FROM log JOIN summaries s
+              ON s.level = ? AND log.id BETWEEN s.start_log_id AND s.end_log_id
+            )
+            ORDER BY id ASC
+        ''', (level,)).fetchall()]
+        return [self._unmeta(r) for r in rows]
+
     # ---- Stats ----
 
     def stats(self) -> dict:
         return {
             'log_count': self.conn.execute('SELECT COUNT(*) FROM log').fetchone()[0],
             'facts_count': self.conn.execute('SELECT COUNT(*) FROM facts').fetchone()[0],
+            'summaries_count': self.conn.execute('SELECT COUNT(*) FROM summaries').fetchone()[0],
             'db_size_bytes': self.db_path.stat().st_size if self.db_path.exists() else 0,
         }
 
