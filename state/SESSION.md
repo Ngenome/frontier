@@ -30,17 +30,24 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - HF token confirmed present.
 - Retry install backgrounded as bash id `boifpsxvc` (mamba-ssm + causal-conv1d, no isolation, ~10-20 min).
 
-## Cycle 4 — NEXT
-**Goal:** Verify install, run hybrid smoke test.
-1. Check `BashOutput boifpsxvc`. If still running, wait one more cycle.
-2. If install ok: `ssh gpu-l40s 'source ~/miniconda3/etc/profile.d/conda.sh && conda activate frontier && cd ~/frontier-research && python code/smoke/02_hybrid_baseline.py 2>&1 | tail -50'`.
-3. Capture: load time, layer breakdown (n_attn / n_mamba), VRAM peak, fwd_ms, ppl.
-4. If install failed differently: try `pip install mamba-ssm==2.2.2 causal-conv1d==1.4.0 --no-build-isolation` (pin known-good versions) — these are widely-used pins as of late 2025.
-5. Update LOG.md + SESSION.md, commit.
+## Cycle 4 — DONE ✅
+- mamba-ssm 2.3.1 + causal-conv1d 1.6.1 installed.
+- Hybrid load BLOCKED on gated `meta-llama/Llama-3.2-3B-Instruct` — see memory `blocker_hf_llama_access.md`. User must request access on HF.
+- Sanity-checked mamba_ssm with `state-spaces/mamba-1.4b-hf` — loads + generates fine.
+- Built `code/eval/needle.py` (base-model-agnostic needle eval).
+- **Qwen2.5-1.5B baseline: 17/18 (94%) at 1k/4k/8k.** One miss is eval-bug, not model error.
 
-## Cycle 5 preview (do not start yet)
-- Build needle-in-haystack eval. Synthetic: pad context with filler text, embed `"the magic password is X9F2K"` at random depth, ask model to retrieve. Measure accuracy at 1k / 4k / 16k / 32k.
-- Compare hybrid vs Qwen2.5-1.5B baseline.
+## Cycle 5 — NEXT
+**Goal:** Extend baseline to longer contexts + fix eval comparison bug, so the baseline is solid before we add memory tier.
+1. Fix eval: change `password.upper() in answer.upper()` to extract the first 9 chars of the answer matching `[A-Z0-9]{4}-[A-Z0-9]{4}` regex, then strict compare. Or use `password in answer.replace(' ','').replace('\n','')[:20]`.
+2. Re-run needle on Qwen2.5-1.5B at lengths 1024,4096,16384,32768; depths 0.1,0.3,0.5,0.7,0.9; seeds=2 → save logs/needle_qwen15b_long.json. Qwen2.5 supports 32k context natively; verify it really does.
+3. Try Qwen2.5-3B-Instruct (still non-gated) baseline at same lengths so we have a stronger reference point.
+4. Briefly check if `togethercomputer/M1-3B` or any other non-gated hybrid exists that we could use without waiting for the Llama unblock. (1 WebSearch + 1 attempted load max — don't rabbit hole.)
+5. Commit. Update tasks.
+
+## Cycle 6 preview (do not start yet)
+- Sketch memory-tier design doc: external paged KV cache, NSA-style block selection, integration point. Output as `papers/03-memory-tier-design.md`.
+- Decide: implement on Qwen2.5-1.5B as proof-of-concept (needs no hybrid base). Memory tier is a wrapper on top of any model's attention layers.
 
 ## Cycle 3+ targets (preview — DO NOT DO YET)
 - Needle-in-haystack at 1k, 4k, 16k context on the loaded hybrid

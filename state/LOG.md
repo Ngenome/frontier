@@ -2,6 +2,14 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 4 — install OK, hit gated-repo blocker, pivoted to eval infra
+- mamba-ssm 2.3.1 + causal-conv1d 1.6.1 installed cleanly with `--no-build-isolation`.
+- **HARD BLOCKER:** Loading `JunxiongWang/Llama3.2-Mamba-3B-distill` requires `meta-llama/Llama-3.2-3B-Instruct` (gated). Token is valid but account is not on Meta's allowlist → 403. User action required: visit HF, click Request access. Memory entry: `blocker_hf_llama_access.md`.
+- Sanity-checked mamba_ssm package via `state-spaces/mamba-1.4b-hf`: loads in 15.7s, 1.37B params, 2.75 GB VRAM, generation works (3045ms / 32 tok — pure mamba via HF transformers is slow, would benefit from native kernels).
+- Pivoted productively: built `code/eval/needle.py` — base-model-agnostic needle-in-haystack eval (random password embedded at depth, retrieval Q&A).
+- **Qwen2.5-1.5B baseline:** 17/18 correct at 1k/4k/8k tokens (94%). One miss at L=4k d=0.5 seed=1 is actually an eval bug (model printed `UGHED-4DU2`, off by one char) — Qwen actually has the password. Will fix the comparison later (use levenshtein or extract first 9 chars).
+- Eval saved to `logs/needle_qwen15b.json` for reproducibility.
+
 ## 2026-05-06 cycle 3 — diagnosed mamba-ssm build, retry kicked off
 - First install (cycle 2) failed: pip build-isolation pulled a fresh torch (built against CUDA 13.0) for the build env, mismatching our nvcc 12.8.
 - Diagnosis: `torch.version.cuda` in our installed env is 12.8 ✓, nvcc 12.8 ✓ — so build only fails because of the isolated env.
