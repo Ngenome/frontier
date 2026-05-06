@@ -2,6 +2,28 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-06 cycle 24 — needle-count sweep: prompt brittleness > selection quality
+N ∈ {1,2,3,4} needles at k=16, 3 seeds each:
+
+| N | avg_recall |
+|---|---|
+| 1 | 0.67 |
+| 2 | 0.33 |
+| 3 | 0.33 |
+| 4 | 0.92 |
+
+Non-monotonic. Looking at outputs: N=2 and N=3 trigger **placeholder hallucination** — model emits `'1234-XXXX, password #2: 5678-XXXX, ...'` when it can't find real passwords. N=4 doesn't hit this failure mode because the question structure forces 4 specific commitments.
+
+**Diagnosis:** failure mode is "selection misses needle → model defaults to placeholder pattern." Not a clean sparsity-vs-recall curve. Multi-needle eval as constructed is too brittle for further sweeps.
+
+**Decision:** wrap up training-free sparse-attn research direction. The headline finding is solid:
+- Single-needle: 100% accuracy at full layer coverage (0-22 v2 + 23-27 anchor).
+- Architectural threshold: layer 22 is sharp boundary; cheap selectors fail at-or-before, all selectors work after.
+- Multi-needle: degrades visibly; selection sometimes misses needles → placeholder hallucination.
+- Real prefill speedup needs FlexAttention/sparse kernels — not a quick win.
+
+Pivoting cycle 25+ to user's actual problem: agent memory-tier prototype.
+
 ## 2026-05-06 cycle 23 — k_blocks sweep on multi-needle: noisy
 3 seeds × k_blocks ∈ {8,16,24,32} on 4-needle 128k:
 

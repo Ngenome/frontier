@@ -77,6 +77,22 @@ This yields a **graduated sparse tier**:
 
 In compute-FLOPs accounting with proper block-sparse attention kernels: layers 23-27 attend ~3% of keys (k=8 + sink + recent blocks at 128k); layer 22 attends ~3% as well (after selection). Layers 0-21 attend 100%. Total attention compute savings vs dense: 6 × 0.97 / 28 ≈ **20%**.
 
+## Cycles 22-24 update: multi-needle exposes selection weaknesses
+Single-needle was a too-easy benchmark. Multi-needle (4 distinct passwords at 4 depths) drops the same sparse-decode config to ~50-90% recall depending on seed configuration. Failure mode: model emits placeholder strings (`'1234-XXXX'`) when selection misses needle blocks.
+
+Recall vs k_blocks (4 needles, 128k, 3 seeds):
+| k_blocks | avg recall |
+|---|---|
+| 8 | 0.58 |
+| 16 | 0.50 |
+| 24 | 0.75 |
+| 32 | 0.50 |
+| baseline (dense) | 1.00 |
+
+Non-monotonic in k due to per-seed variance. Selection failure isn't pure compute-budget — it's content-dependent. Some (passwords, depths) configurations always succeed; others always fail.
+
+**Caveat for the architectural finding:** the 100%-layer-coverage result is on single-needle. Multi-needle reveals the practical ceiling is lower. The architectural pattern (layer-22 boundary, anchor works at layers 23-27) holds, but training-free sparse selection has visible quality gaps versus dense attention on harder retrieval.
+
 ## Cycle 21 update: 100% decode coverage
 Extending the precise tier (v2 block-MAX) to layers 0-22 + cheap anchor at 23-27 yields **6/6 at 128k with all 28 attention layers using sparse decode**. Tested at 64%, 82%, 100% patching — all 6/6. The recipe holds across the full layer stack as long as the per-layer selector matches the layer's selectivity requirement:
 

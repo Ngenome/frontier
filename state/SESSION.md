@@ -72,7 +72,24 @@ The repo has pretrained hybrid checkpoints (Llama3.2-Mamba-3B-distill, M1-3B, Ma
 - v2 block-MAX preserves accuracy → architecture validates.
 - v1 block-mean still corrupts → cheap summary is the bottleneck.
 
-## Cycles 16-17 — DONE ✅ (real research finding!)
+## Cycle 25 — NEXT (pivot to practical memory tier)
+**Goal:** Build a minimal but robust agent memory tier that integrates with the user's harness work.
+
+Sketch:
+1. **Episodic log:** append-only JSONL of agent turns (timestamp, role, content). Provides temporal recall.
+2. **Semantic retrieval:** chromadb or similar over chunks, with hierarchical summaries (per-turn, per-session, per-day). Avoids naive RAG's "lose context structure" problem.
+3. **Structured fact store:** key-value with simple schemas; agent writes/reads via tool calls (e.g., `remember("user_name", "Kelvin")`).
+4. **Agentic retrieval API:** model decides what to fetch via tools. Hierarchical drill-down: scan summaries → expand relevant chunks → return.
+
+Concrete output:
+- `code/memory/__init__.py` with `MemoryTier` class
+- Episodic, semantic, and fact-store backends
+- Tool surface for agent integration (`remember`, `recall`, `search`, `summarize_history`)
+- Smoke test on a fake conversation log
+
+Cycles 25-30 worth of work, incremental. Each cycle commits something usable.
+
+## Past Cycles 16-24 — DONE ✅
 - v3 (cheap summaries on ALL layers): all fail.
 - v3-late (cheap summaries on late N layers): **anchor_last3 = 6/6 perfect**. Sharp threshold; 7+ patched layers breaks.
 - Late layers 25-27 do refinement — cheap selection works. Earlier layers need full Q·K.
