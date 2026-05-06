@@ -3,7 +3,7 @@
 Date: 2026-05-06 · 11 autonomous cycles · ~0.4 GPU-hours used (cap 100)
 
 ## TL;DR
-**Training-free sparse-attention retrofit on Qwen2.5-1.5B is dead.** Three live options below; pick one and I'll start cycle 11+.
+**Training-free sparse-attention retrofit on Qwen2.5-1.5B is dead.** Three live options below; pick one and I'll start cycle 12+.
 
 ## What we tested
 1. **v0:** patch one middle attention layer with block-mean top-k selection. **Null** — same accuracy as baseline.
