@@ -1,0 +1,134 @@
+'''Unit tests for MemoryTier. Run with: python -m memory.test_unit'''
+import json
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from .tier import MemoryTier
+from .tools import dispatch_tool, tool_specs
+
+
+class MemoryTierTests(unittest.TestCase):
+    def setUp(self):
+        f = tempfile.NamedTemporaryFile(suffix='.db', delete=False)
+        f.close()
+        self.db_path = f.name
+        self.m = MemoryTier(self.db_path)
+
+    def tearDown(self):
+        self.m.close()
+        Path(self.db_path).unlink(missing_ok=True)
+
+    # -- log --
+    def test_append_returns_id(self):
+        a = self.m.append('user', 'hi')
+        b = self.m.append('assistant', 'hello')
+        self.assertEqual(a, 1)
+        self.assertEqual(b, 2)
+
+    def test_read_recent_oldest_first(self):
+        for i in range(5):
+            self.m.append('user', f'msg{i}')
+        rows = self.m.read_recent(3)
+        self.assertEqual([r['content'] for r in rows], ['msg2', 'msg3', 'msg4'])
+
+    def test_search_log_fts(self):
+        self.m.append('user', 'I love prosaic responses')
+        self.m.append('user', 'I hate bullet points')
+        rows = self.m.search_log('bullet')
+        self.assertEqual(len(rows), 1)
+        self.assertIn('bullet', rows[0]['content'])
+
+    # -- facts --
+    def test_remember_lookup_forget(self):
+        self.m.remember('color', 'blue', source='preference')
+        r = self.m.lookup('color')
+        self.assertEqual(r['value'], 'blue')
+        self.assertEqual(r['source'], 'preference')
+        self.assertTrue(self.m.forget('color'))
+        self.assertIsNone(self.m.lookup('color'))
+        self.assertFalse(self.m.forget('color'))
+
+    def test_remember_overwrites(self):
+        self.m.remember('k', 'v1')
+        self.m.remember('k', 'v2')
+        self.assertEqual(self.m.lookup('k')['value'], 'v2')
+
+    def test_facts_jsonable(self):
+        val = {'nested': [1, 2, {'x': 'y'}]}
+        self.m.remember('complex', val)
+        self.assertEqual(self.m.lookup('complex')['value'], val)
+
+    # -- summaries --
+    def test_summarize_validates_range(self):
+        self.m.append('user', 'a')
+        self.m.append('user', 'b')
+        with self.assertRaises(ValueError):
+            self.m.summarize_section(2, 1, 'reversed range')
+        with self.assertRaises(ValueError):
+            self.m.summarize_section(1, 2, 'bad level', level=0)
+
+    def test_expand_summary_returns_log_entries(self):
+        ids = [self.m.append('user', f'turn{i}') for i in range(5)]
+        sid = self.m.summarize_section(ids[1], ids[3], 'turns 2..4', level=1)
+        e = self.m.expand_summary(sid)
+        self.assertEqual(len(e['log_entries']), 3)
+        self.assertEqual(e['log_entries'][0]['content'], 'turn1')
+
+    def test_unsummarized_log(self):
+        ids = [self.m.append('user', f'turn{i}') for i in range(5)]
+        self.m.summarize_section(ids[0], ids[2], 'first three')
+        un = self.m.unsummarized_log()
+        contents = [r['content'] for r in un]
+        self.assertEqual(contents, ['turn3', 'turn4'])
+
+    def test_search_summaries_fts(self):
+        self.m.append('user', 'a')
+        self.m.summarize_section(1, 1, 'discussion of memory architectures')
+        self.m.summarize_section(1, 1, 'follow-up on tokenizers')
+        rows = self.m.search_summaries('memory')
+        self.assertEqual(len(rows), 1)
+
+    # -- sessions --
+    def test_detect_sessions_splits_by_gap(self):
+        # Insert with explicit ts
+        for ts, text in [(1000.0, 'a'), (1001.0, 'b'), (10000.0, 'c'), (10001.0, 'd')]:
+            self.m.conn.execute('INSERT INTO log (ts, role, content, meta) VALUES (?, ?, ?, ?)', (ts, 'user', text, None))
+        self.m.conn.commit()
+        sessions = self.m.detect_sessions(gap_seconds=7200)
+        self.assertEqual(len(sessions), 2)
+        self.assertEqual(sessions[0]['n_entries'], 2)
+        self.assertEqual(sessions[1]['n_entries'], 2)
+
+    def test_session_log_negative_idx(self):
+        for ts, text in [(1000.0, 'a'), (10000.0, 'b')]:
+            self.m.conn.execute('INSERT INTO log (ts, role, content, meta) VALUES (?, ?, ?, ?)', (ts, 'user', text, None))
+        self.m.conn.commit()
+        last = self.m.session_log(-1)
+        self.assertEqual(last['log_entries'][0]['content'], 'b')
+        first = self.m.session_log(0)
+        self.assertEqual(first['log_entries'][0]['content'], 'a')
+
+    # -- tools --
+    def test_tool_specs_count(self):
+        specs = tool_specs()
+        self.assertEqual(len(specs), 14)
+        names = [s['name'] for s in specs]
+        for required in ['read_recent', 'search_log', 'remember', 'lookup',
+                         'summarize_section', 'expand_summary', 'detect_sessions']:
+            self.assertIn(required, names)
+
+    def test_dispatch_unknown_tool(self):
+        r = dispatch_tool(self.m, 'nope', {})
+        self.assertFalse(r['ok'])
+        self.assertIn('unknown tool', r['error'])
+
+    def test_dispatch_handles_exception(self):
+        r = dispatch_tool(self.m, 'remember', {'key': 'k'})  # missing 'value'
+        self.assertFalse(r['ok'])
+        self.assertIn('KeyError', r['error'])
+
+
+if __name__ == '__main__':
+    unittest.main()
