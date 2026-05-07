@@ -8,6 +8,7 @@ Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier
 - Architecture: layer-22 boundary; cheap selectors (anchor) work for layers 23-27, full Q·K block-MAX needed for 0-22. 100% layer coverage at decode preserves single-needle accuracy.
 - **Boundary is architectural** (not training-specific): identical threshold in Qwen2.5-7B-Instruct non-1M (cycle 42).
 - **Boundary location is model-dependent** (not a constant): Qwen2.5-3B (36 layers) has only ~3-layer safe zone with gradual degradation, vs 7B's 5-layer sharp threshold. Cycle 45.
+- **Cross-architecture validation**: Mistral-7B-Instruct-v0.3 (32 layers) shows the same sharp-threshold pattern but with a **much larger safe zone — N=12 still 6/6, drops at N=16 to 2/6**. Boundary between layers 16-19. The phenomenon generalizes; Mistral has more "context-shaping" capacity than Qwen-7B. Cycle 49.
 - **Cheap entropy probe is inconclusive at short context (1k)**: layers 23-27 are slightly more focused (top1_mass ~0.60 vs ~0.44 at layer 22) but not sharp enough to predict the boundary without the threshold sweep (cycle 43).
 - Kernel: directly-constructed `BlockMask` + `torch.compile(flex_attention)` gives **32.7× single-layer speedup at 128k** (vs SDPA causal).
 - End-to-end speedup scales with context: **1.70× at 65k, 2.04× at 96k**, 3/3 single-needle accuracy preserved at both.
