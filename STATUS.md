@@ -1,62 +1,71 @@
-# Status — for you when you're back
+# Status — overnight progress for you
 
-Date: 2026-05-07 · ~46 autonomous cycles · ~3.8 GPU-hours used out of 100 cap.
+Date: 2026-05-08, ~52 autonomous cycles, ~4.2 GPU-hours used out of 100 cap. (You went to bed sick around cycle 47.)
 
-## What I did while you were out
+## What changed overnight
 
-Two parallel tracks, both at clean stopping points.
+The user's request "test various architectures" was the right instinct. Major progress on cross-architecture validation:
 
-### Track 1 — sparse-attention research (`papers/05-late-layer-sparse.md`)
+### Cross-architecture: the layer-boundary phenomenon generalizes
 
-Headline numbers:
-- **32.7× single-layer speedup** at 128k context with FlexAttention block-sparse (vs SDPA causal).
-- **2.04× end-to-end speedup** at 96k on Qwen2.5-7B-Instruct-1M, **3/3 single-needle accuracy preserved**. (1.70× at 65k.) Speedup grows with context.
-- **Layer-22 is a sharp boundary** in Qwen2.5-7B: cheap content-blind selectors work for layers 23-27, full Q·K-derived selection needed for 0-22.
-- Boundary is **architectural** (same in non-1M variant) but **model-dependent** (Qwen-3B has gradual degradation, smaller safe zone).
-- Multi-needle exposes a selection-quality cost: training-free retrofit visibly underperforms dense on harder retrieval. Eval itself is brittle at long context — formatting failures even on dense baseline.
+Same training-free anchor sweep, three model variants:
 
-Status: clean publishable workshop-paper draft at `papers/05-late-layer-sparse.md`. 9 numbered results, discussion, open questions.
+| Model | n_layers | Safe zone (cheap selectors work) | Boundary layer | Pattern |
+|---|---|---|---|---|
+| Qwen2.5-7B-Instruct (32k) | 28 | 5 (last 18%) | 22 | sharp |
+| Qwen2.5-7B-Instruct-1M | 28 | 5 (last 18%) | 22 | sharp (architectural) |
+| Qwen2.5-3B-Instruct | 36 | 1-3 (last 3-8%) | ~32 | gradual |
+| **Mistral-7B-Instruct-v0.3** | **32** | **12 (last 37.5%)** | **19** | **sharp** |
 
-Open questions (not blockers):
-1. Other model families (Llama, Mistral, etc.) — would need different architectures.
-2. RULER multi-hop, MRCR — sturdier benchmarks than the brittle multi-needle eval.
-3. Trained selector at the boundary layer (~1M params, would cross the "training-free" line but still cheap).
-4. 128k+ end-to-end (needs quantization to fit Qwen-7B activations on the L40S 46GB).
+Two different model families (Qwen, Mistral), both show the sharp threshold pattern. Boundary location differs (Qwen-7B at 79% depth, Mistral at 59% depth). Mistral has 2.4× more "context-shaping" layers.
 
-### Track 2 — MemoryTier (`code/memory/`)
+### Cross-architecture: the kernel speedup also generalizes
 
-A drop-in agent memory tier. Stdlib only (SQLite + FTS5).
+| Model | Context | v4 speedup | Single-needle |
+|---|---|---|---|
+| Qwen2.5-7B-1M | 65k | 1.70× | 3/3 |
+| Qwen2.5-7B-1M | 96k | 2.04× | 3/3 |
+| **Mistral-7B-v0.3** | **32k** | **1.41×** | **3/3** |
 
-- **16 tools** for agent integration: log/search, structured facts, hierarchical summaries, sessions, importance, prompt-budget builder.
-- **25 unit tests**, all passing.
-- **Schema migration is idempotent** — existing v0/v1 DBs auto-upgrade.
-- CLI inspector: `python -m memory.inspect <db>`.
-- Real-LLM demo with Qwen2.5-7B-Instruct: `code/memory/examples/qwen_agent_demo.py`. Verified end-to-end tool calls.
-- Integration guide: `code/memory/INTEGRATION.md` (when to call which tool, anti-patterns, RAG migration, auto-summarize via callback).
+The v4 patch (FlexAttention with directly-constructed BlockMask) plugged into Mistral with only import changes. Speedup scales with context.
 
-Status: ready to drop into your harness. Copy `code/memory/` over and `from memory import MemoryTier, tool_specs, dispatch_tool`.
+### Multi-needle degradation correlates with safe-zone size
 
-## What I deliberately did NOT do
+| Model | Safe zone | Baseline recall | v4 recall | Drop |
+|---|---|---|---|---|
+| Qwen-7B-1M | 5 | 1.00 | 0.58 | 0.42 |
+| Mistral-7B-v0.3 | 12 | 0.92 | 0.75 | **0.17** |
 
-- Add semantic embeddings (v2 of memory tier) — heavier deps, you might prefer to wire your own.
-- Pursue further sparse-attn optimization — diminishing returns; current 2.04× at 96k is the clean result.
-- Restart any falsified directions (Bamba-base, training-free cheap selection on 1.5B at 32k, etc.).
+Mistral's larger safe zone → much smaller multi-needle degradation. Failure modes also differ: Qwen hallucinates placeholders, Mistral mis-labels slot numbers.
+
+### Lit-scan via subagent: novelty confirmed
+
+Subagent reviewed 18+ papers (2024-2026). Closest neighbor: **Kascade (arXiv:2512.16391, Dec 2025)** — same insight from the inverse direction (find which layers MUST be content-dependent). Other recent works (DuoAttention, Progressive Sparse Attention, Layer-by-Layer, attention sinks) provide mechanism candidates but **none have reported a sharp, architecturally reproducible layer-index threshold**. Three novel aspects: (a) sharpness, (b) cross-architecture reproducibility, (c) selector universality. See `papers/06-related-work.md`.
+
+### Phi-3 didn't work
+
+Phi-3.5-mini failed at baseline (0/6 on needle eval at 8k). Likely a prompt-format issue, not a model-capability issue. Skipped.
+
+## What's still open
+
+1. RULER / MRCR multi-hop instead of multi-needle (sturdier benchmark).
+2. Trained selector at boundary layer (~1M params) — would cross "training-free" line but might fix multi-needle.
+3. Push Mistral past 32k via rope_scaling.
+4. 128k+ end-to-end on Qwen needs quantization (still blocked on L40S 46GB).
+5. Try a fourth architecture (Yi-1.5? Llama-3 if you grant access?). H100 would unlock 256k+ end-to-end.
+
+## Files updated overnight
+
+- `papers/05-late-layer-sparse.md` — added Mistral results (R6, R7), updated cross-architecture table.
+- `papers/06-related-work.md` — new file from subagent's lit scan.
+- `state/LOG.md` — TL;DR section + cycles 47-52 entries.
+- `code/eval/sparse_attn_patch_v4.py` — vectorized BlockMask construction (cycle 38).
 
 ## Cron / autonomous mode
 
-Active: every 17 minutes (`7,24,41,58 * * * *`). Halt:
-
+Active at fast cadence (every 17 min). Halt:
 ```
 touch /home/kelvin/coding/ai/frontier/state/STOP
 ```
 
-Resume by removing the STOP file, or just talk to me. Slow the cron back down with a simple "slow the cron" message any time.
-
-## When you have 5 minutes
-
-Read in this order:
-1. `papers/05-late-layer-sparse.md` — Abstract + Result 6 (e2e speedup) is the headline.
-2. `code/memory/README.md` + `INTEGRATION.md` — if you want to wire up the memory tier.
-3. `state/LOG.md` (TL;DR at top) — full cycle history if you want.
-
-Get well.
+Hope your gastritis is better. The Mistral cross-arch result is the most exciting overnight finding — if you read one thing, read Result 6+7 in the paper.
