@@ -152,22 +152,23 @@ Eval is brittle at long context for both models; a sturdier benchmark (RULER, MR
 
 **Comparison with concurrent work.** SubQ (Subquadratic Inc., May 2026) reports 52.2× prefill speedup at 1M with their proprietary SSA mechanism, trained end-to-end. Our retrofit cannot match a from-scratch trained mechanism at the architectural level (we share the dense layers). What we show is that *some* of the speedup is attainable without any training, by exploiting the layer-wise inhomogeneity that already exists in long-context-trained models.
 
-## Result 9 — Boundary location is model-dependent
+## Result 9 — Boundary location depends on capacity, not just depth
 
-Threshold sweep on Qwen2.5-3B-Instruct (36 layers) at 16k context, anchor selector on last N layers:
+Threshold sweeps across multiple Qwen2.5 sizes at native 16k context:
 
-| N | layers | Score |
-|---|---|---|
-| 1 | 35 | 6/6 |
-| 2 | 34-35 | 5/6 |
-| 3 | 33-35 | 5/6 |
-| 4 | 32-35 | 3/6 |
-| 5 | 31-35 | 1/6 |
-| 6+ | 30-35... | 1/6 |
+| Model | n_layers | Safe zone | Pattern | Boundary depth |
+|---|---|---|---|---|
+| Qwen2.5-1.5B-Instruct | 28 | ~3 (last 11%) | gradual (drops 4/6 at N=5, 0/6 at N=9) | shallow, ~89% |
+| **Qwen2.5-7B-Instruct (1M)** | **28** | **5 (last 18%)** | **sharp (6/6→0/6 at N=6)** | **79%** |
+| Qwen2.5-3B-Instruct | 36 | 1-3 (last 3-8%) | gradual | ~89% |
 
-The boundary is **gradual, not sharp** in 3B. Safe zone is only 1-3 layers (vs 5/28 = 18% in 7B). Boundary location: 7B sits at layer 22/28 (79% depth); 3B sits at ~layer 32/36 (89% depth). Smaller models seem to have less "context shaping" capacity at the top, perhaps because they need more layers per task.
+Same architecture family (Qwen2.5), same Qwen2 attention class, same 28 layers (1.5B vs 7B), but very different boundary behavior. **Width / parameter count matters more than depth**. Larger models have:
+- A larger safe zone (5 layers in 7B vs 3 in 1.5B)
+- A sharper transition (clean 6/6→0/6 vs gradual)
 
-**Implication:** boundary depth is not a constant fraction or absolute layer index — it is model-specific and must be measured. The threshold sweep itself remains the cheap detector. Future work could explore whether attention-entropy gradients or per-layer mutual information predict the boundary without a sweep.
+Mistral-7B-v0.3 (32 layers, 7B) reinforces this: 12-layer safe zone, sharp transition. The combination of depth (32) and width (7B) gives more "context shaping" capacity than Qwen-7B's 28 layers.
+
+**Implication:** boundary location and sharpness are model-specific and capacity-dependent. The threshold sweep itself remains the cheap detector (~5-10 minutes per model). Future work could explore whether attention-entropy gradients or per-layer mutual information predict the boundary without a sweep.
 
 ## Result 8 — Boundary is architectural, not training-specific
 
