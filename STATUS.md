@@ -1,23 +1,26 @@
 # Status — overnight progress for you
 
-Date: 2026-05-08, ~52 autonomous cycles, ~4.2 GPU-hours used out of 100 cap. (You went to bed sick around cycle 47.)
+Date: 2026-05-08, ~57 autonomous cycles, ~4.5 GPU-hours used out of 100 cap. (You went to bed sick around cycle 47.)
 
 ## What changed overnight
 
 The user's request "test various architectures" was the right instinct. Major progress on cross-architecture validation:
 
-### Cross-architecture: the layer-boundary phenomenon generalizes
+### Cross-architecture + cross-capacity: the layer-boundary phenomenon generalizes
 
-Same training-free anchor sweep, three model variants:
+Same training-free anchor sweep, five model variants:
 
-| Model | n_layers | Safe zone (cheap selectors work) | Boundary layer | Pattern |
+| Model | n_layers | Safe zone | Boundary | Pattern |
 |---|---|---|---|---|
-| Qwen2.5-7B-Instruct (32k) | 28 | 5 (last 18%) | 22 | sharp |
-| Qwen2.5-7B-Instruct-1M | 28 | 5 (last 18%) | 22 | sharp (architectural) |
-| Qwen2.5-3B-Instruct | 36 | 1-3 (last 3-8%) | ~32 | gradual |
-| **Mistral-7B-Instruct-v0.3** | **32** | **12 (last 37.5%)** | **19** | **sharp** |
+| Qwen2.5-1.5B-Instruct | 28 | ~3 | shallow | gradual |
+| Qwen2.5-7B-Instruct (32k) | 28 | 5 | 22 | sharp |
+| Qwen2.5-7B-Instruct-1M | 28 | 5 | 22 | sharp (training-invariant) |
+| Qwen2.5-3B-Instruct | 36 | 1-3 | ~32 | gradual |
+| **Mistral-7B-Instruct-v0.3** | **32** | **12** | **19** | **sharp** |
 
-Two different model families (Qwen, Mistral), both show the sharp threshold pattern. Boundary location differs (Qwen-7B at 79% depth, Mistral at 59% depth). Mistral has 2.4× more "context-shaping" layers.
+**Two findings emerge:**
+1. **Cross-architecture:** the sharp-threshold pattern appears in both Qwen and Mistral families. Different boundary positions (Qwen-7B at 79%, Mistral at 59% depth).
+2. **Capacity > depth:** Qwen-1.5B and Qwen-7B have the SAME 28 layers but very different boundaries (1.5B has 3-layer gradual, 7B has 5-layer sharp). Width/parameter count drives the safe zone, not just depth.
 
 ### Cross-architecture: the kernel speedup also generalizes
 
@@ -37,6 +40,17 @@ The v4 patch (FlexAttention with directly-constructed BlockMask) plugged into Mi
 | Mistral-7B-v0.3 | 12 | 0.92 | 0.75 | **0.17** |
 
 Mistral's larger safe zone → much smaller multi-needle degradation. Failure modes also differ: Qwen hallucinates placeholders, Mistral mis-labels slot numbers.
+
+### Selector universality is cross-architecture
+
+| Selector | Qwen-7B-1M @ N=3 | Mistral-7B-v0.3 @ N=7 |
+|---|---|---|
+| anchor | 6/6 | 6/6 |
+| block_mean | 6/6 | 6/6 |
+| lsh | 6/6 | 6/6 |
+| lowrank | 6/6 | 6/6 |
+
+In each model's safe zone, all four cheap content-blind selectors hit full accuracy. The "selectors don't matter in the safe zone" finding holds across families.
 
 ### Lit-scan via subagent: novelty confirmed
 
