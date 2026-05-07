@@ -128,14 +128,18 @@ We could not test 128k end-to-end on the L40S 46 GB due to MLP-intermediate memo
 
 ## Result 7 — Multi-needle exposes selection-quality limits
 
-The single-needle benchmark is too easy: any selector at 100% layer coverage hits 6/6. Multi-needle (4 distinct passwords at 4 depths in 65k) reveals selection quality:
+The single-needle benchmark is too easy: any selector at 100% layer coverage hits 6/6. Multi-needle (4 distinct passwords at 4 depths) reveals a real cost — and **the cost varies by architecture, correlating with safe-zone size**:
 
-| Config (k=16) | Avg recall (3 seeds) |
-|---|---|
-| Baseline (dense) | ~0.85 (eval is brittle even for dense) |
-| v4 sparse prefill | 0.58 |
+| Model | Context | Baseline recall | v4 recall | Drop |
+|---|---|---|---|---|
+| Qwen2.5-7B-1M (5-layer safe zone) | 65k | 1.00 | 0.58 | **0.42** |
+| **Mistral-7B-v0.3 (12-layer safe zone)** | **32k** | **0.92** | **0.75** | **0.17** |
 
-Failure mode is consistent: when sparse selection misses a needle's block, the model defaults to placeholder strings like `'1234-XXXX, password #2: 5678-XXXX'`. The training-free retrofit visibly underperforms dense attention on harder retrieval. The eval itself is also noisy at this length — both baseline and patched runs sometimes mangle formatting — so the gap should be interpreted with care; a sturdier benchmark (RULER, MRCR) is the right next step.
+Mistral's larger safe zone correlates with a much smaller multi-needle degradation. Possible mechanism: with more layers tolerating cheap selection, the small selection errors at any single layer get re-integrated downstream rather than compounding into placeholder hallucination.
+
+Failure modes also differ. Qwen-7B failures: placeholder strings (`'1234-XXXX'`) when selection misses a needle. Mistral-7B failures: **shift errors** — model has the right characters but mis-labels them (real password #1 ends up in slot #2). This is a softer failure: information is preserved, structure is muddled.
+
+Eval is brittle at long context for both models; a sturdier benchmark (RULER, MRCR) is the right next step.
 
 ## Discussion
 

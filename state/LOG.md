@@ -12,6 +12,7 @@ Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier
 - **Cheap entropy probe is inconclusive at short context (1k)**: layers 23-27 are slightly more focused (top1_mass ~0.60 vs ~0.44 at layer 22) but not sharp enough to predict the boundary without the threshold sweep (cycle 43).
 - Kernel: directly-constructed `BlockMask` + `torch.compile(flex_attention)` gives **32.7× single-layer speedup at 128k** (vs SDPA causal).
 - End-to-end speedup scales with context: **1.70× at 65k, 2.04× at 96k** (Qwen-7B-1M), 3/3 accuracy. **v4 transfers to Mistral-7B-v0.3 at 32k: 1.41× speedup, 3/3 accuracy** (cycle 51).
+- **Multi-needle degradation correlates with safe-zone size**: Qwen-7B (5-layer) drops 0.42 (1.00→0.58); Mistral (12-layer) drops only 0.17 (0.92→0.75). Different failure modes too — Qwen hallucinates placeholders, Mistral mis-labels slots. Cycle 52.
 - Multi-needle at 65k: eval is noisy (both baseline and patched hit formatting failures); needs a sturdier benchmark.
 - 128k+ blocked on L40S 46GB (MLP intermediate spike); needs quant or smaller model.
 
