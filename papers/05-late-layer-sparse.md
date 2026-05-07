@@ -109,10 +109,13 @@ Method: construct a `BlockMask` directly via `BlockMask.from_kv_blocks(kv_num_bl
 
 `code/eval/sparse_attn_patch_v4.py` patches all 28 attention layers' prefill to use FlexAttention block-sparse kernel. Selection per q-block (size 128): q-block-mean × per-token-K (head 0) → max within k-block → top-16 blocks per q. Decode (q_len=1) falls back to dense SDPA.
 
-| Context | Baseline (SDPA) | v4 sparse | Speedup | Accuracy |
-|---|---|---|---|---|
-| 65k | 10.4 s | 6.1 s | 1.70× | 3/3 |
-| **96k** | **18.4 s** | **9.0 s** | **2.04×** | **3/3** |
+| Model | Context | Baseline | v4 sparse | Speedup | Accuracy |
+|---|---|---|---|---|---|
+| Qwen2.5-7B-1M | 65k | 10.4 s | 6.1 s | 1.70× | 3/3 |
+| Qwen2.5-7B-1M | 96k | 18.4 s | 9.0 s | 2.04× | 3/3 |
+| **Mistral-7B-v0.3** | 32k | 5.0 s | 3.6 s | **1.41×** | **3/3** |
+
+The v4 patch transfers across architecture families — Mistral attention layer signature is sufficiently similar to Qwen2 that the same pattern (RoPE → cache update → block-mean Q × per-token K → top-k selection → FlexAttention) plugs in with only import changes.
 
 Speedup increases with context length. Attention cost scales quadratically while MLP and overhead scale linearly, so sparse attention's relative advantage grows.
 
