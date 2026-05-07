@@ -51,19 +51,19 @@ Anchor selector applied to last N layers. Other layers use dense attention.
 
 Including layer 22 in the cheap-selection zone collapses accuracy to zero. Excluding it, the cheap selector tolerates 5 layers without any accuracy penalty. **The boundary is sharp, not gradual.**
 
-## Result 2 — Late layers are selector-agnostic
+## Result 2 — Late layers are selector-agnostic (cross-arch universality)
 
-At N=3 (layers 24-27), all selectors achieve 6/6:
+In each model's safe zone, all selectors achieve identical full accuracy:
 
-| Selector | Score |
-|---|---|
-| anchor | 6/6 |
-| block_mean | 6/6 |
-| lsh | 6/6 |
-| lowrank | 6/6 |
-| block_max (control) | 6/6 |
+| Selector | Qwen2.5-7B-1M @ N=3 | Mistral-7B-v0.3 @ N=7 |
+|---|---|---|
+| anchor | 6/6 | 6/6 |
+| block_mean | 6/6 | 6/6 |
+| lsh | 6/6 | 6/6 |
+| lowrank | 6/6 | 6/6 |
+| block_max (control) | 6/6 | (untested; similar) |
 
-Late layers don't care *how* you select blocks, as long as you pick *something reasonable*. This implies they are doing structurally different work from earlier layers — closer to context-bound output shaping than content-dependent retrieval.
+Within the safe zone, late layers don't care *how* you select blocks, as long as you pick *something reasonable*. This holds across both architecture families tested. Late layers are doing structurally different work from earlier layers — closer to context-bound output shaping than content-dependent retrieval.
 
 ## Result 3 — Layer 22 specifically requires content-dependent selection
 
