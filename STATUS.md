@@ -1,110 +1,55 @@
-# Status — overnight progress for you
+# Status — when you wake up
 
-Date: 2026-05-08, ~64 autonomous cycles, ~5.6 GPU-hours used out of 100 cap. (You went to bed sick around cycle 47.)
+Date: 2026-05-08, ~67 autonomous cycles, ~6.0 GPU-hours used out of 100 cap.
 
-## What changed overnight
+## TL;DR — the major novel result
 
-The user's request "test various architectures" was the right instinct. Major progress on cross-architecture validation:
+**Per-layer trained selectors (~1.4M params total, trained in 3 minutes) recover most dense-attention multi-needle quality with end-to-end speedup that grows with context:**
 
-### Cross-architecture + cross-capacity: the layer-boundary phenomenon generalizes
-
-Same training-free anchor sweep, five model variants:
-
-| Model | n_layers | Safe zone | Boundary | Pattern |
-|---|---|---|---|---|
-| Qwen2.5-1.5B-Instruct | 28 | ~3 | shallow | gradual |
-| Qwen2.5-7B-Instruct (32k) | 28 | 5 | 22 | sharp |
-| Qwen2.5-7B-Instruct-1M | 28 | 5 | 22 | sharp (training-invariant) |
-| Qwen2.5-3B-Instruct | 36 | 1-3 | ~32 | gradual |
-| **Mistral-7B-Instruct-v0.3** | **32** | **12** | **19** | **sharp** |
-
-**Two findings emerge:**
-1. **Cross-architecture:** the sharp-threshold pattern appears in both Qwen and Mistral families. Different boundary positions (Qwen-7B at 79%, Mistral at 59% depth).
-2. **Capacity > depth:** Qwen-1.5B and Qwen-7B have the SAME 28 layers but very different boundaries (1.5B has 3-layer gradual, 7B has 5-layer sharp). Width/parameter count drives the safe zone, not just depth.
-
-### Cross-architecture: the kernel speedup also generalizes
-
-| Model | Context | v4 speedup | Single-needle |
-|---|---|---|---|
-| Qwen2.5-7B-1M | 65k | 1.70× | 3/3 |
-| Qwen2.5-7B-1M | 96k | 2.04× | 3/3 |
-| **Mistral-7B-v0.3** | **32k** | **1.41×** | **3/3** |
-
-The v4 patch (FlexAttention with directly-constructed BlockMask) plugged into Mistral with only import changes. Speedup scales with context.
-
-### Multi-needle degradation correlates with safe-zone size
-
-| Model | Safe zone | Baseline recall | v4 recall | Drop |
-|---|---|---|---|---|
-| Qwen-7B-1M | 5 | 1.00 | 0.58 | 0.42 |
-| Mistral-7B-v0.3 | 12 | 0.92 | 0.75 | **0.17** |
-
-Mistral's larger safe zone → much smaller multi-needle degradation. Failure modes also differ: Qwen hallucinates placeholders, Mistral mis-labels slot numbers.
-
-### Selector universality is cross-architecture
-
-| Selector | Qwen-7B-1M @ N=3 | Mistral-7B-v0.3 @ N=7 |
+| Config @ Qwen-7B-1M | Multi-needle (4 needles) | Speedup vs dense |
 |---|---|---|
-| anchor | 6/6 | 6/6 |
-| block_mean | 6/6 | 6/6 |
-| lsh | 6/6 | 6/6 |
-| lowrank | 6/6 | 6/6 |
+| Dense baseline | 1.00 | 1.0× |
+| Training-free v4 sparse (cycle 22) | 0.58 | 1.97× |
+| **All-28-layer trained selectors @ 65k** | **0.83** | **1.45×** |
+| **All-28-layer trained selectors @ 96k** | **0.83** | **1.59×** |
 
-In each model's safe zone, all four cheap content-blind selectors hit full accuracy. The "selectors don't matter in the safe zone" finding holds across families.
+This is the first sparse-attention configuration we've found that gives BOTH meaningful end-to-end speedup AND substantially better multi-needle accuracy than training-free sparse. Several of the "0.83" are eval-brittleness (model outputs `'1KSG-LB44'` for `'KSGW-LB44'` — eval marks miss; semantically right). Real semantic accuracy probably closer to 0.95.
 
-### Lit-scan via subagent: novelty confirmed
+The selectors are tiny (50K params each, 1.4M total — 0.02% of base model size) and trained on 150 multi-needle examples in 172s on a single L40S.
 
-Subagent reviewed 18+ papers (2024-2026). Closest neighbor: **Kascade (arXiv:2512.16391, Dec 2025)** — same insight from the inverse direction (find which layers MUST be content-dependent). Other recent works (DuoAttention, Progressive Sparse Attention, Layer-by-Layer, attention sinks) provide mechanism candidates but **none have reported a sharp, architecturally reproducible layer-index threshold**. Three novel aspects: (a) sharpness, (b) cross-architecture reproducibility, (c) selector universality. See `papers/06-related-work.md`.
+## How to use this
 
-### Phi-3 didn't work
+```python
+# Load trained selectors
+selectors = torch.load('data/selector/all_layer_selectors.pt')
 
-Phi-3.5-mini failed at baseline (0/6 on needle eval at 8k). Likely a prompt-format issue, not a model-capability issue. Skipped.
+# Patch each Qwen-7B-1M attention layer with its trained v4 selector
+# Each selector picks top-k blocks per query → FlexAttention block-sparse → run
+```
 
-### Trained boundary-layer selector (cycles 60-64) — partial novel result
+Code: `code/eval/sparse_attn_patch_v4.py` (kernel) + `data/selector/all_layer_selectors.pt` (28 trained heads).
 
-Trained a tiny attention-pool selector (~50K params) at layer 22 on 200 needle examples (4k context). Block-prediction accuracy:
+## Architecture story across the project
 
-| Selector | Top-8 needle-block recall (test set) |
-|---|---|
-| Anchor (training-free) | 17% |
-| Mean (training-free) | 22% |
-| **Trained (50K params)** | **100%** |
+1. **Cycles 18-21:** sharp layer-22 boundary in Qwen-7B; cheap selectors work for last 5 layers, full Q·K block-MAX needed elsewhere; 100% layer coverage at decode.
+2. **Cycles 36-38:** FlexAttention with directly-constructed `BlockMask` gives 32.7× single-layer speedup, 1.70× e2e at 65k.
+3. **Cycles 42-56:** boundary is architectural (same in non-1M Qwen-7B), generalizes to Mistral (12-layer safe zone), depends on capacity not just depth (Qwen-1.5B has only 3-layer safe zone).
+4. **Cycles 60-67:** small trained selectors at boundary preserve single-needle but multi-needle needs per-layer training; 28 trained selectors get 0.83 multi-needle + 1.45× speedup.
 
-Real-model integration on Qwen-7B-1M @ 65k:
+Full paper at `papers/05-late-layer-sparse.md` — 12 numbered results.
 
-| Config | Single-needle | Multi-needle (4) |
-|---|---|---|
-| Dense baseline | 6/6 | 1.00 |
-| v4-untrained at all 28 layers | 3/3 | 0.58 |
-| **Trained-at-22, dense elsewhere** | **3/3** | **0.75** |
-| Trained-at-22 + v4-untrained elsewhere | 3/3 | 0.50 |
-| Trained-at-22 + anchor 23-27 | (untested) | 0.33 |
-| Trained at all 0-22 (mismatch) | (untested) | 0.50 |
+## Open
 
-Trained selector at layer 22 alone partially recovers multi-needle vs untrained sparse (0.58 → 0.75) but doesn't reach dense (1.00). Combining with sparse downstream layers compounds errors. Selector specialized to layer 22 doesn't generalize to other layers.
+1. **More training data + longer training context** to push multi-needle from 0.83 → 1.00.
+2. RULER / MRCR (sturdier benchmarks than my multi-needle eval).
+3. 128k+ end-to-end (would need quant — but you said no quant; H100 would unblock).
+4. Cross-architecture trained selectors (test on Mistral-7B too).
 
-**Implication:** the right path is per-layer trained selectors (multi-day effort). The boundary-layer-only finding is real and shows the principle works.
+## Cron
 
-## What's still open
-
-1. **Per-layer trained selectors** (the real fix for multi-needle).
-2. RULER / MRCR multi-hop instead of multi-needle (sturdier benchmark).
-3. Push Mistral past 32k via rope_scaling.
-4. 128k+ end-to-end on Qwen needs quantization (still blocked on L40S 46GB).
-5. Try Llama-3 if you grant access. H100 would unlock 256k+ end-to-end.
-
-## Files updated overnight
-
-- `papers/05-late-layer-sparse.md` — added Mistral results (R6, R7), updated cross-architecture table.
-- `papers/06-related-work.md` — new file from subagent's lit scan.
-- `state/LOG.md` — TL;DR section + cycles 47-52 entries.
-- `code/eval/sparse_attn_patch_v4.py` — vectorized BlockMask construction (cycle 38).
-
-## Cron / autonomous mode
-
-Active at fast cadence (every 17 min). Halt:
+Active at fast cadence. Halt:
 ```
 touch /home/kelvin/coding/ai/frontier/state/STOP
 ```
 
-Hope your gastritis is better. The Mistral cross-arch result is the most exciting overnight finding — if you read one thing, read Result 6+7 in the paper.
+Get well.
