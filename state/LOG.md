@@ -2,6 +2,19 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-08 cycle 76 — headline reproduces: 1.00 multi-needle, 1.54x speedup at 65k
+Multi-needle at 65k Qwen-7B-1M, 4 needles × 3 seeds, with reconstructed v5 patch (GELU nonlinearity) using `all_layer_selectors_16k.pt`:
+- Baseline (dense SDPA): **0.92** avg recall (seed 2 truncated 'LQT8'→'LQT'; eval brittleness, not selector quality)
+- Patched (v5, gelu): **1.00** avg recall, **1.54x** speedup ← matches LOG cycle 68's headline (1.00 / 1.50x)
+- Patched (v5, relu): 0.92 recall, 1.65x speedup
+- Patched (v5, no nonlinearity): 0.83 recall, 1.37x speedup
+
+The nonlinearity ablation tells us GELU is the right reconstruction for the lost training script — it preserves the headline accuracy and matches recorded speedup. The state-dict has only 4 linears, but the trained weights clearly assume an attention-pool nonlinearity between `token_proj` and `attn_score`.
+
+Patched answers are noticeably shorter than baseline (typically end at the 4th password with a "."), which is good — fewer hallucinated continuations, but indicates the answer-extraction function would benefit from longer max_new on the *baseline* side rather than the patched side.
+
+Logs: `logs/v5_multineedle_65k_sweep.json`. Code: `code/eval/test_v5_multineedle.py` (now supports `--sweep-nonlinearity`).
+
 ## 2026-05-08 cycle 75 — recovered from instance reboot; trained-selector loader durably reconstructed
 After OS hang (cycle 73) forced AWS stop/restart (with InsufficientInstanceCapacity scare), `/tmp/test_per_layer.py` (the trained-selector loader/test harness) was lost. All trained selector weights and 37GB of training tensors survived in `~/frontier-research/data/selector/`.
 

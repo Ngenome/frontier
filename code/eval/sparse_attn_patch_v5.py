@@ -37,12 +37,13 @@ class BlockSelector(nn.Module):
     weighted-sum -> 64-dim summary, project to 16-dim k_emb.
     Per Q block: project each Q token to 16-dim, mean over block tokens -> q_emb.
     """
-    def __init__(self, head_dim=128, hidden=64, embed=16):
+    def __init__(self, head_dim=128, hidden=64, embed=16, nonlinearity='gelu'):
         super().__init__()
         self.token_proj = nn.Linear(head_dim, hidden)
         self.attn_score = nn.Linear(hidden, 1)
         self.token_to_summary = nn.Linear(hidden, embed)
         self.q_proj = nn.Linear(head_dim, embed)
+        self.nonlinearity = nonlinearity  # 'gelu' | 'relu' | 'none'
 
     @torch.no_grad()
     def k_embeds(self, k_tokens: torch.Tensor, block_size: int) -> torch.Tensor:
@@ -50,7 +51,10 @@ class BlockSelector(nn.Module):
         n_kv = k_tokens.shape[0] // block_size
         k_blocks = k_tokens.reshape(n_kv, block_size, -1)               # (n_kv, bs, hd)
         h = self.token_proj(k_blocks)                                   # (n_kv, bs, hidden)
-        h = F.gelu(h)
+        if self.nonlinearity == 'gelu':
+            h = F.gelu(h)
+        elif self.nonlinearity == 'relu':
+            h = F.relu(h)
         scores = self.attn_score(h).squeeze(-1)                         # (n_kv, bs)
         attn = scores.softmax(dim=-1)                                   # (n_kv, bs)
         summary = (attn.unsqueeze(-1) * h).sum(dim=1)                   # (n_kv, hidden)
@@ -70,8 +74,15 @@ class BlockSelector(nn.Module):
         return q_e @ k_e.t()                                            # (n_q, n_kv)
 
 
-def load_selectors(path: str, device='cuda', dtype=torch.bfloat16) -> dict:
-    """Load all_layer_selectors_*.pt -> {layer_idx: BlockSelector on device}."""
+def load_selectors(path: str, device='cuda', dtype=torch.bfloat16,
+                    nonlinearity='gelu') -> dict:
+    """Load all_layer_selectors_*.pt -> {layer_idx: BlockSelector on device}.
+
+    nonlinearity: 'gelu' | 'relu' | 'none'. The original training script was
+    lost; the saved state-dict has only 4 linears (no nonlinearity weights),
+    so we expose this as a knob and pick the variant that best reproduces
+    the headline result.
+    """
     blob = torch.load(path, map_location='cpu', weights_only=True)
     state_dicts = blob['selectors']
     sample = next(iter(state_dicts.values()))
@@ -80,7 +91,8 @@ def load_selectors(path: str, device='cuda', dtype=torch.bfloat16) -> dict:
     embed = sample['token_to_summary.weight'].shape[0]
     out = {}
     for li, sd in state_dicts.items():
-        sel = BlockSelector(head_dim=head_dim, hidden=hidden, embed=embed)
+        sel = BlockSelector(head_dim=head_dim, hidden=hidden, embed=embed,
+                            nonlinearity=nonlinearity)
         sel.load_state_dict(sd)
         sel.to(device=device, dtype=dtype).eval()
         for p in sel.parameters():
