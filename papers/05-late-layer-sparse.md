@@ -187,6 +187,28 @@ The layer-22 boundary is **architectural** — shared between Qwen2.5-7B-Instruc
 
 Implication: identifying the boundary in a new model is potentially as cheap as running this same threshold sweep for a few minutes, without re-evaluating every selector × every layer-count combination.
 
+## Result 10 — Trained boundary-layer selector (preliminary)
+
+To test the open question "does a small trained selector at layer 22 improve over training-free?", we trained a tiny attention-pool selector (~50K params) on 200 needle examples (4k context, layer-22 K vectors, multi-label BCE on needle-block indices).
+
+| Metric | Trained | Anchor | Mean |
+|---|---|---|---|
+| Top-8 needle-block recall (test set) | **1.00** | 0.17 | 0.22 |
+
+**5× better than baselines** at the block-prediction task. On real model integration:
+
+| Config @ 65k Qwen-7B-1M | Single-needle | Multi-needle (4) |
+|---|---|---|
+| Dense baseline | 6/6 | 1.00 (cycle 22) |
+| v4-untrained all layers | 3/3 (cycle 38) | 0.58 (cycle 22) |
+| **Trained-at-22, dense elsewhere** | 3/3 | **0.75** |
+| Trained-at-22 + v4-untrained others | 3/3 | 0.50 |
+| Trained-at-22 + anchor 23-27 | (untested) | 0.33 |
+
+The trained selector at layer 22 alone preserves single-needle and substantially improves multi-needle (0.58 → 0.75) over training-free sparse. But the layer-22-only configuration provides no speedup. Combining with sparse layers downstream re-introduces multi-needle errors that compound through the network.
+
+**Implication:** training the selector at the boundary helps, but multi-needle robustness requires either wider selection (larger k), per-layer trained selectors, or training on multi-needle data with different objectives. The full architecture story for high-quality multi-retrieval at speed remains open.
+
 ## Open questions
 
 1. **Generalization across models.** ~~Does the "layer 22 boundary" appear in other models?~~ Confirmed for both Qwen2.5-7B variants. Untested on other architectures (Llama, Mistral) or sizes (1.5B, 14B). Can the boundary be identified cheaply (per-layer attention entropy, per-head probing)?
