@@ -2,6 +2,27 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 83 — bf16 nondeterminism finding REVISED (was overstated)
+Cycles 78–79 reported "patched is stable, dense is noisy" as a side benefit of sparse attention. Took apart the claim with a controlled experiment:
+
+**Test 1 — within-session, fixed prompt, 10 runs:** both dense and patched gave bit-identical answers (`logs/bf16_stability_96k.json`). char_avg stdev = 0.000 for both.
+
+**Test 2 — cross-session, fixed isolated prompt, 8 separate processes:** still bit-identical for both modes (`/tmp/seed1_test.jsonl`).
+
+**Test 3 — re-examined cycle 79 multi-seed batch data:** seed 1 baseline answer DOES differ across the 4 separate test_v5_multineedle invocations (`v5_96k_sparse_k{2,4,6,8}.json`, looking at the `baseline.answer` field):
+- k=2 invocation: clean answer, all 4 passwords correct
+- k=4 invocation: half-placeholder ("1234-XXXX") for needles 1-2, correct 3-4
+- k=6 invocation: full placeholder then recovery later in the answer
+- k=8 invocation: full placeholder, no recovery (recall 0)
+
+The variance only triggers when the boundary-case prompt is one of several seeds run in sequence on the same loaded model. The CUDA allocator state, accumulated through earlier seeds' KV-cache allocations and frees, plausibly drives different cuBLAS algorithm selection on the dense path, which produces different bf16 reduction orders, which flips argmaxes on close-call decodes.
+
+**Patched stable in this regime** because FlexAttention's `torch.compile`'d kernel doesn't have state-dependent algorithm dispatch — same code each call.
+
+**Honest restatement of the finding:** sparse attention with a compiled kernel is more reproducible than dense SDPA when running a batch of related prompts on the same loaded model. The mechanism is dense SDPA's state-dependent kernel selection, not bf16 reduction order itself. Useful for paper as a reproducibility argument, but it's a smaller and more conditional claim than "sparse attention is bf16-deterministic by construction."
+
+Code: `code/eval/bf16_stability.py`, `code/eval/single_run.py`.
+
 ## 2026-05-09 cycle 82 — Mistral cross-arch verified post-recovery
 Loaded `mistral_selectors.pt` (32 selectors, same arch as Qwen, head_dim=128) and patched Mistral-7B-Instruct-v0.3 at 32k native context. Wrote a Mistral-flavored variant of `patch_all_v5` that imports the right `apply_rotary_pos_emb` / `eager_attention_forward` from `transformers.models.mistral.modeling_mistral`.
 
