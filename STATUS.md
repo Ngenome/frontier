@@ -1,6 +1,6 @@
 # Status — overnight progress for you
 
-Date: 2026-05-08, ~57 autonomous cycles, ~4.5 GPU-hours used out of 100 cap. (You went to bed sick around cycle 47.)
+Date: 2026-05-08, ~64 autonomous cycles, ~5.6 GPU-hours used out of 100 cap. (You went to bed sick around cycle 47.)
 
 ## What changed overnight
 
@@ -60,13 +60,38 @@ Subagent reviewed 18+ papers (2024-2026). Closest neighbor: **Kascade (arXiv:251
 
 Phi-3.5-mini failed at baseline (0/6 on needle eval at 8k). Likely a prompt-format issue, not a model-capability issue. Skipped.
 
+### Trained boundary-layer selector (cycles 60-64) — partial novel result
+
+Trained a tiny attention-pool selector (~50K params) at layer 22 on 200 needle examples (4k context). Block-prediction accuracy:
+
+| Selector | Top-8 needle-block recall (test set) |
+|---|---|
+| Anchor (training-free) | 17% |
+| Mean (training-free) | 22% |
+| **Trained (50K params)** | **100%** |
+
+Real-model integration on Qwen-7B-1M @ 65k:
+
+| Config | Single-needle | Multi-needle (4) |
+|---|---|---|
+| Dense baseline | 6/6 | 1.00 |
+| v4-untrained at all 28 layers | 3/3 | 0.58 |
+| **Trained-at-22, dense elsewhere** | **3/3** | **0.75** |
+| Trained-at-22 + v4-untrained elsewhere | 3/3 | 0.50 |
+| Trained-at-22 + anchor 23-27 | (untested) | 0.33 |
+| Trained at all 0-22 (mismatch) | (untested) | 0.50 |
+
+Trained selector at layer 22 alone partially recovers multi-needle vs untrained sparse (0.58 → 0.75) but doesn't reach dense (1.00). Combining with sparse downstream layers compounds errors. Selector specialized to layer 22 doesn't generalize to other layers.
+
+**Implication:** the right path is per-layer trained selectors (multi-day effort). The boundary-layer-only finding is real and shows the principle works.
+
 ## What's still open
 
-1. RULER / MRCR multi-hop instead of multi-needle (sturdier benchmark).
-2. Trained selector at boundary layer (~1M params) — would cross "training-free" line but might fix multi-needle.
+1. **Per-layer trained selectors** (the real fix for multi-needle).
+2. RULER / MRCR multi-hop instead of multi-needle (sturdier benchmark).
 3. Push Mistral past 32k via rope_scaling.
 4. 128k+ end-to-end on Qwen needs quantization (still blocked on L40S 46GB).
-5. Try a fourth architecture (Yi-1.5? Llama-3 if you grant access?). H100 would unlock 256k+ end-to-end.
+5. Try Llama-3 if you grant access. H100 would unlock 256k+ end-to-end.
 
 ## Files updated overnight
 
