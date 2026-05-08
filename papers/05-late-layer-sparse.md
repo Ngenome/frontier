@@ -209,6 +209,24 @@ The trained selector at layer 22 alone preserves single-needle and substantially
 
 **Implication:** training the selector at the boundary helps, but multi-needle robustness requires either wider selection (larger k), per-layer trained selectors, or training on multi-needle data with different objectives. The full architecture story for high-quality multi-retrieval at speed remains open.
 
+## Result 11 — Per-layer trained selectors recover dense multi-needle accuracy
+
+We trained 5 separate small selectors (one per layer at 0, 6, 12, 18, 22), each ~50K params, on 150 multi-needle examples (4k context, 1-4 needles per example, multi-label BCE). Applied at their respective layers, dense elsewhere:
+
+| Config @ 65k Qwen-7B-1M | Multi-needle recall (4 needles, 3 seeds) | Avg latency |
+|---|---|---|
+| Dense baseline | 1.00 | 12.0 s |
+| v4-untrained at all 28 layers | 0.58 | 6.1 s |
+| Trained-at-22 only, dense elsewhere | 0.75 | 12.0 s |
+| **Per-layer trained at 5 layers, dense elsewhere** | **1.00** | 12.3 s |
+| Per-layer trained at 5 + v4-untrained at others | 0.58 | 8.0 s |
+
+**Per-layer trained selectors at sparse subset of layers fully recover dense baseline multi-needle accuracy.** Five small trained selectors (250K total params) match dense attention's 1.00 recall.
+
+The catch: this configuration provides no end-to-end speedup because the *other* 23 layers are dense. Adding v4-untrained at those layers re-introduces the multi-needle errors (0.58). The clean recipe to combine speedup AND multi-needle would need trained selectors at all 28 layers — a tractable but multi-day effort given the per-layer training infrastructure now exists.
+
+**This result demonstrates the principle:** training the selection mechanism per-layer can fully match dense attention on the multi-retrieval benchmark that training-free approaches struggle with. Each selector is tiny (~50K params, vs ~600M for the full Qwen-7B layer), and trains in seconds on 150 examples.
+
 ## Open questions
 
 1. **Generalization across models.** ~~Does the "layer 22 boundary" appear in other models?~~ Confirmed for both Qwen2.5-7B variants. Untested on other architectures (Llama, Mistral) or sizes (1.5B, 14B). Can the boundary be identified cheaply (per-layer attention entropy, per-head probing)?
