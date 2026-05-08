@@ -2,6 +2,23 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-08 cycle 77 — 96k multi-needle: patched OUTPERFORMS dense baseline (0.85 vs 0.65)
+v5 trained-selector patch on Qwen-7B-1M at 96k context, 4 needles × 5 seeds (`logs/v5_multineedle_96k_5seeds.json`):
+
+| Config | avg recall | latency | speedup |
+|---|---|---|---|
+| Baseline (dense SDPA) | **0.65** | 22.4s | 1.0× |
+| Patched (v5, gelu) | **0.85** | 12.9s | **1.75×** |
+
+This is a finding, not just reproduction: at 96k, sparse + trained selectors beats dense.
+- Dense seed 1 fully hallucinated `'1234-XXXX, password #2: 5678-XXXX, ...'` placeholders (0/4 recall) — the failure mode catalogued back in cycle 24. Patched did not hallucinate placeholders on any seed.
+- Both lose precision on password #1: patched drops the trailing char (e.g. `'1KSG-WB44'` for `'KSGW-LB44'`); baseline more often migrates a character across the dash (`'1QTV-23TR'` etc.). 3 of 5 patched failures are this single-char issue with otherwise correct passwords #2-4.
+- 3-seed result was 1.00 patched / 0.58 baseline; 5-seed regresses both numbers but the gap (~0.20) holds and the speedup grew 1.54× → 1.75× as predicted by LOG cycle 44.
+
+Plausible mechanism: trained selectors act as a regularizer on attention — focusing on relevant blocks prevents the dense model's tendency to spread attention thinly enough at 96k that it falls into placeholder mode. This also explains shorter, cleaner patched outputs (model exits the answer right after the 4th password rather than continuing into noisy "You are an AI assistant. ..." trail-off seen in baseline).
+
+Caveat: 5 seeds, single context. Need RULER-style benchmark for sturdier claim.
+
 ## 2026-05-08 cycle 76 — headline reproduces: 1.00 multi-needle, 1.54x speedup at 65k
 Multi-needle at 65k Qwen-7B-1M, 4 needles × 3 seeds, with reconstructed v5 patch (GELU nonlinearity) using `all_layer_selectors_16k.pt`:
 - Baseline (dense SDPA): **0.92** avg recall (seed 2 truncated 'LQT8'→'LQT'; eval brittleness, not selector quality)
