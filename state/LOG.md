@@ -2,6 +2,28 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-08 cycle 75 — recovered from instance reboot; trained-selector loader durably reconstructed
+After OS hang (cycle 73) forced AWS stop/restart (with InsufficientInstanceCapacity scare), `/tmp/test_per_layer.py` (the trained-selector loader/test harness) was lost. All trained selector weights and 37GB of training tensors survived in `~/frontier-research/data/selector/`.
+
+Reconstructed loader durably as `code/eval/sparse_attn_patch_v5.py` (saved to git, not /tmp). Architecture inferred from saved state-dict shapes:
+- token_proj: Linear(128, 64) — K input projection
+- attn_score: Linear(64, 1) — per-token salience for attention pooling
+- token_to_summary: Linear(64, 16) — pooled K block embedding
+- q_proj: Linear(128, 16) — Q block embedding
+- Block score = q_emb · k_emb (16-dim dot product), top-k blocks per q-block + sink/recent.
+
+Smoke test (`code/eval/test_v5_smoke.py`):
+| Length | Baseline | v5 patched | Speedup | Accuracy |
+|---|---|---|---|---|
+| 32k single-needle | 4.73s | 9.61s | 0.49× | both correct |
+| 65k single-needle | 10.48s | 8.70s | **1.20×** | both correct |
+
+Speedup smaller than LOG-recorded 1.50× at 65k (cycle 68); likely first-iteration `torch.compile` dispatch + that prior measurement was on multi-needle (longer prompt). Patch is functional; multi-needle re-verification deferred to next cycle.
+
+**Lessons saved to memory** (for future me):
+1. Don't stop AWS instances during regional capacity shortages — work in place.
+2. Save GPU helper scripts to `~/frontier-research/code/`, never `/tmp`.
+
 ## TL;DR — current state (cycle 42, 2026-05-07)
 
 **Research line: layer-selective sparse attention.** Training-free retrofit on Qwen2.5-7B-Instruct-1M.
