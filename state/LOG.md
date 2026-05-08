@@ -2,6 +2,33 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 80 — clean speedup numbers with warmup; k=4 is the operating point
+Wrote `code/eval/bench_v5.py`: load model+selectors once, fixed prompt, warmup=1, iters=3, median timing per config.
+
+**65k Qwen-7B-1M (input 65585 tokens, 64 max_new):**
+| Config | Median latency | Speedup |
+|---|---|---|
+| Baseline (dense SDPA) | 11.87 s | 1.00× |
+| k_blocks=4 | 7.51 s | **1.58×** |
+| k_blocks=8 | 7.64 s | 1.55× |
+| k_blocks=16 | 7.82 s | 1.52× |
+
+**96k Qwen-7B-1M (input 98353 tokens, 64 max_new):**
+| Config | Median latency | Speedup |
+|---|---|---|
+| Baseline (dense SDPA) | 21.74 s | 1.00× |
+| k_blocks=4 | 12.06 s | **1.80×** |
+| k_blocks=6 | 11.94 s | 1.82× |
+| k_blocks=8 | 12.01 s | 1.81× |
+| k_blocks=16 | 12.39 s | 1.75× |
+| k_blocks=24 | 12.21 s | 1.78× |
+
+**Two clean takeaways:**
+1. **Speedup is essentially flat across k** at a given context length once warmup is honest. The kernel cost doesn't scale linearly with k — block-mask construction overhead, decode-time dense fallback, and MLP cost dominate the residual. So smaller k is free.
+2. **k=4 is the operating point.** Cycle 79 showed k=4 holds 0.975 char_avg at 96k (full quality). Cycle 80 shows k=4 has the highest speedup at 65k (1.58×) and matches the best speedup at 96k (1.80×). Going smaller (k=2) loses quality without buying more speed.
+
+**Speedup scales with context as predicted:** 1.58× at 65k → 1.80× at 96k for k=4. Below LOG cycle 44's 1.70×/2.04× because that didn't include warmup overhead amortization the same way; clean numbers should replace those headlines.
+
 ## 2026-05-08 cycle 79 — sparsity frontier: 0.5% of context still preserves quality at 96k
 Pushed k_blocks to the floor at 96k Qwen-7B-1M, 5 seeds. With seq=98304 and block_size=128, 1 block is ~0.13% of context.
 
