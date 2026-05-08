@@ -257,6 +257,12 @@ The 4k training-context produced selectors that generalize imperfectly to 65k+ t
 | 4k-trained selectors at all 28 layers | 0.83 | 8.3 s | 1.45× |
 | **16k-trained selectors at all 28 layers** | **1.00** | **8.0 s** | **1.50×** |
 
+At 96k, the same 16k-trained selectors:
+
+| Config @ 96k | Multi-needle | Avg latency | Speedup |
+|---|---|---|---|
+| **16k-trained selectors at all 28 layers** | **1.00** | **12.1 s** | **1.52×** |
+
 **Full dense-attention multi-needle accuracy with 1.50× end-to-end speedup.** The selectors trained on 16k context generalize perfectly to 65k. Total trained parameters: ~1.4M (0.02% of base model). Training time: 99 s on 80 examples.
 
 This is the cleanest result: **the architectural finding (sparse attention works) + tiny per-layer trained selectors (close the multi-needle gap) + FlexAttention BlockMask kernel (real wall-clock speedup) compose into a working sparse-attention retrofit with no accuracy loss on the multi-needle benchmark that previously challenged training-free approaches.**
