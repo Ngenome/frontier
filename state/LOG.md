@@ -2,6 +2,27 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 85 — selector weight analysis: layer-22 boundary visible in trained params
+Wrote `code/eval/analyze_selectors.py`: computes per-layer Frobenius norms, q_proj / token_to_summary singular structure, attn_score directionality, cross-layer cosine.
+
+Three findings on `all_layer_selectors_16k.pt`:
+
+1. **The cycle 18–21 boundary at layer 22 is visible in trained selector norms.** Layer 22 has elevated `token_proj` (8.63 vs neighbor mean ~6.00, +44%) and `attn_score` (1.12 vs neighbor mean ~0.92, +21%). Layer 0 is also a strong outlier (9.62, 1.74) — heavy lifting at input projection.
+
+2. **Late layers (23-27) have uniform selector norms; early layers (0-22) have high variance.**
+   - 0-22 `token_proj` range: 5.50 to 12.73 (factor 2.3×)
+   - 23-27 `token_proj` range: 5.58 to 6.66 (factor 1.2×)
+   - 0-22 mean: 6.67; 23-27 mean: 6.00 (only 11% smaller, but the spread tells the story)
+   - This is the "cheap selectors work in safe zone" finding showing up in trained parameter statistics — late layers all learn similar magnitudes; early layers have specialized roles.
+
+3. **Layer 0's `attn_score` is single-feature-directional.** max/frob = 0.796 means one 64-dim hidden feature dominates the per-token scoring. Other layers spread across features (max/frob ≈ 0.25-0.43). Layer 0 acts like a near-binary "is this a needle-like token" classifier; later layers do more nuanced multi-feature scoring.
+
+Cross-layer cosines on the big matrices (token_proj, q_proj, token_to_summary) are near-zero — each layer learns its own selector basis. attn_score has weak positive correlation between layers 14 and 27 (cosine +0.30), suggesting some shared "salience direction" emerges in late layers.
+
+q_proj and token_to_summary share the 16-dim block-embedding output space. Top-singular-vector cosine in that space varies by layer: layer 18 has +0.897 (near-perfect alignment, Q-emb and K-emb mostly project onto same direction), layer 12 has -0.654 (anti-aligned, suggests two competing channels). Provides further evidence that selectors are layer-specific.
+
+**Implication for paper:** the trained selectors are **not** an undifferentiated pool — they encode the architectural inhomogeneity that motivated the project. The boundary, the variance pattern, and layer-0's specialness are all visible in the parameter statistics without running any inference. This is a clean section for the paper.
+
 ## 2026-05-09 cycle 84 — 128k inversion confirmed; baseline OOM is conditional, not absolute
 Tested 128k Qwen-7B-1M with 3 seeds in **separate processes** (avoids batched-state OOM). Each process: load model, run one prompt baseline OR patched-k4, save jsonl, exit.
 
