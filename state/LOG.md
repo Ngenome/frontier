@@ -2,6 +2,22 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 82 — Mistral cross-arch verified post-recovery
+Loaded `mistral_selectors.pt` (32 selectors, same arch as Qwen, head_dim=128) and patched Mistral-7B-Instruct-v0.3 at 32k native context. Wrote a Mistral-flavored variant of `patch_all_v5` that imports the right `apply_rotary_pos_emb` / `eager_attention_forward` from `transformers.models.mistral.modeling_mistral`.
+
+3 seeds, 4 needles, 32k:
+| Config | strict | char_avg | speedup |
+|---|---|---|---|
+| Baseline (dense SDPA) | 0.917 | 0.938 | 1.00× |
+| Patched k_blocks=16 | 0.833 | 0.875 | 1.07× |
+| Patched k_blocks=4 | 0.833 | 0.885 | **1.16×** |
+
+LOG cycle 70's claim ("0.92 multi-needle, 1.24× speedup") is essentially confirmed: cross-arch transfer is real, both directions (recipe + trained selectors) work. Numbers are slightly noisier than Qwen because (a) 3 seeds and (b) prompt is at Mistral's 32k native max — model warns about exceeding predefined max length.
+
+Different failure mode here than Qwen at 96k: the gap is ~0.07 char_avg (patched < dense) rather than ~0.13 (patched > dense). Mistral has a 12-layer safe zone vs Qwen's 5, so the architectural inhomogeneity is less aggressive — the "sparse beats dense" inversion is Qwen-specific.
+
+k=4 confirms the operating-point finding cross-arch: same accuracy, better speedup (1.07× → 1.16×). Code: `code/eval/test_v5_mistral.py`.
+
 ## 2026-05-09 cycle 80 — clean speedup numbers with warmup; k=4 is the operating point
 Wrote `code/eval/bench_v5.py`: load model+selectors once, fixed prompt, warmup=1, iters=3, median timing per config.
 

@@ -215,3 +215,84 @@ def patch_all_v5(model, selectors: dict, **kwargs):
 def restore(model, originals):
     for li, fwd in originals.items():
         model.model.layers[li].self_attn.forward = fwd
+
+
+# --- Mistral variant (same selector arch, different attention module imports) ---
+def make_patched_forward_v5_mistral(layer_idx, selector: BlockSelector,
+                                     block_size=128, k_blocks=16,
+                                     sink_blocks=4, recent_blocks=4, min_seq=8192):
+    from transformers.models.mistral.modeling_mistral import (
+        apply_rotary_pos_emb as mistral_apply_rope,
+        eager_attention_forward as mistral_eager,
+        ALL_ATTENTION_FUNCTIONS as mistral_attn_funcs,
+    )
+
+    def patched_forward(self, hidden_states, position_embeddings, attention_mask,
+                        past_key_values=None, cache_position=None, **kwargs):
+        input_shape = hidden_states.shape[:-1]
+        hidden_shape = (*input_shape, -1, self.head_dim)
+        q = self.q_proj(hidden_states).view(hidden_shape).transpose(1, 2)
+        k = self.k_proj(hidden_states).view(hidden_shape).transpose(1, 2)
+        v = self.v_proj(hidden_states).view(hidden_shape).transpose(1, 2)
+        cos, sin = position_embeddings
+        q, k = mistral_apply_rope(q, k, cos, sin)
+        if past_key_values is not None:
+            ck = {'sin': sin, 'cos': cos, 'cache_position': cache_position}
+            k, v = past_key_values.update(k, v, self.layer_idx, ck)
+
+        q_len, full_seq = q.shape[-2], k.shape[-2]
+        if q_len < min_seq or q_len != full_seq:
+            ai: Callable = mistral_attn_funcs.get_interface(
+                self.config._attn_implementation, mistral_eager)
+            out, w = ai(self, q, k, v, attention_mask, dropout=0.0,
+                        scaling=self.scaling, sliding_window=getattr(self, 'sliding_window', None),
+                        **kwargs)
+            out = out.reshape(*input_shape, -1).contiguous()
+            return self.o_proj(out), w
+
+        bs = block_size
+        pad = (bs - q_len % bs) % bs
+        if pad:
+            q = F.pad(q, (0, 0, 0, pad))
+            k = F.pad(k, (0, 0, 0, pad))
+            v = F.pad(v, (0, 0, 0, pad))
+        padded_seq = q.shape[-2]
+        n_q = padded_seq // bs
+        n_kv = padded_seq // bs
+
+        num_q_h, num_kv_h = q.shape[1], k.shape[1]
+        if num_q_h != num_kv_h:
+            k_full = k.repeat_interleave(num_q_h // num_kv_h, dim=1)
+            v_full = v.repeat_interleave(num_q_h // num_kv_h, dim=1)
+        else:
+            k_full = k; v_full = v
+
+        with torch.no_grad():
+            q_h = q[0, 0, :, :]
+            k_h = k[0, 0, :, :]
+            block_scores = selector.block_scores(q_h, k_h, bs)
+
+        bm = _build_block_mask(block_scores, k_blocks=k_blocks,
+                               sink_blocks=sink_blocks, recent_blocks=recent_blocks,
+                               n_q_blocks=n_q, n_kv_blocks=n_kv,
+                               block_size=bs, device=q.device)
+
+        out = flex_attention(q, k_full, v_full, block_mask=bm)
+        if pad:
+            out = out[:, :, :q_len, :]
+        out = out.transpose(1, 2).reshape(*input_shape, -1).contiguous()
+        return self.o_proj(out), None
+
+    return patched_forward
+
+
+def patch_all_v5_mistral(model, selectors: dict, **kwargs):
+    originals = {}
+    for li, layer in enumerate(model.model.layers):
+        if li not in selectors:
+            continue
+        a = layer.self_attn
+        originals[li] = a.forward
+        a.forward = types.MethodType(
+            make_patched_forward_v5_mistral(li, selectors[li], **kwargs), a)
+    return originals
