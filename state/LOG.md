@@ -2,6 +2,22 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-08 cycle 79 — sparsity frontier: 0.5% of context still preserves quality at 96k
+Pushed k_blocks to the floor at 96k Qwen-7B-1M, 5 seeds. With seq=98304 and block_size=128, 1 block is ~0.13% of context.
+
+| k_blocks | %ctx | patched char_avg | speedup (3-iter, noisy) |
+|---|---|---|---|
+| 2 | 0.26% | 0.825 | 1.88× |
+| **4** | **0.52%** | **0.975** | 1.78× |
+| 6 | 0.78% | 0.975 | 1.91× |
+| 8 | 1.04% | 0.975 | 1.63× |
+
+Patched holds **0.975 char_avg from k=4 through k=8**; breaks at k=2 (0.825). Plus sink_blocks=4 + recent_blocks=4, the full attended set is k+8 blocks per q-block. So at k=4 the model is using ~12 blocks (1.6% of context) for full multi-needle quality.
+
+**Bf16 nondeterminism on dense reproduces under controlled sweep:** same 5 seeds × 4 different invocations, baseline char_avg = {0.944, 0.838, 0.963, 0.781}. Patched at k∈{4,6,8} stays at exactly 0.975 across all four runs. The variance gap between dense and sparse at 96k is consistent with cycle 78's hypothesis: sparse attention has fewer accumulation paths so bf16 reduction-order noise is bounded.
+
+**Implication for paper:** the cycle-44 "1.70× at 65k, 2.04× at 96k" speedup story has a sparsity-frontier extension — k_blocks=4 is achievable at 96k without quality loss; the FlexAttention kernel cost grows with k, so k=4 should give the highest speedup once compile is warmed up. Need to re-run with warmup for clean number.
+
 ## 2026-05-08 cycle 78 — char_avg metric + k_blocks sweep + bf16 nondeterminism on dense
 Added `code/eval/regrade.py`: re-scores existing JSON logs with three eval levels:
 - **strict** (multineedle.py default): `password.upper() in answer.upper()` — sensitive to dash placement.
