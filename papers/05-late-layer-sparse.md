@@ -244,9 +244,22 @@ At 96k, the speedup grows:
 | Config @ 96k | Multi-needle | Avg latency | Speedup |
 |---|---|---|---|
 | Dense baseline (cycle 44) | (similar to 65k) | 18.4 s | 1.0× |
-| **All 28 layers, per-layer trained** | **0.83** | **11.6 s** | **1.59×** |
+| All 28 layers, per-layer trained (4k training) | 0.83 | 11.6 s | 1.59× |
 
-Speedup grows with context (attention scales quadratically, MLP linearly), and accuracy holds at 0.83 multi-needle.
+## Result 13 — Longer-context training closes the multi-needle gap
+
+The 4k training-context produced selectors that generalize imperfectly to 65k+ test contexts. Recapturing training data at **16k context** (using SDPA for memory efficiency) and retraining all 28 selectors:
+
+| Config @ 65k Qwen-7B-1M | Multi-needle | Avg latency | Speedup |
+|---|---|---|---|
+| Dense baseline | 1.00 | 12.0 s | 1.0× |
+| v4-untrained at all 28 layers | 0.58 | 6.1 s | 1.97× |
+| 4k-trained selectors at all 28 layers | 0.83 | 8.3 s | 1.45× |
+| **16k-trained selectors at all 28 layers** | **1.00** | **8.0 s** | **1.50×** |
+
+**Full dense-attention multi-needle accuracy with 1.50× end-to-end speedup.** The selectors trained on 16k context generalize perfectly to 65k. Total trained parameters: ~1.4M (0.02% of base model). Training time: 99 s on 80 examples.
+
+This is the cleanest result: **the architectural finding (sparse attention works) + tiny per-layer trained selectors (close the multi-needle gap) + FlexAttention BlockMask kernel (real wall-clock speedup) compose into a working sparse-attention retrofit with no accuracy loss on the multi-needle benchmark that previously challenged training-free approaches.**
 
 The full per-layer trained configuration is the first sparse-attention setup we've found that gives BOTH meaningful end-to-end speedup AND substantially better multi-needle accuracy than training-free sparse. The 0.83 score has eval brittleness too — outputs like `'1234-WK3D'` (wrong by one char) count as misses; semantic accuracy is closer to dense.
 
