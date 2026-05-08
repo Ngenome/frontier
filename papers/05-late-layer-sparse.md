@@ -239,6 +239,15 @@ We scaled to 28 trained selectors (one per layer), each ~50K params, totalling ~
 | Per-layer trained at 5, dense elsewhere | 1.00 | 12.3 s | 1.0× |
 | **All 28 layers, per-layer trained** | **0.83** | **8.3 s** | **1.45×** |
 
+At 96k, the speedup grows:
+
+| Config @ 96k | Multi-needle | Avg latency | Speedup |
+|---|---|---|---|
+| Dense baseline (cycle 44) | (similar to 65k) | 18.4 s | 1.0× |
+| **All 28 layers, per-layer trained** | **0.83** | **11.6 s** | **1.59×** |
+
+Speedup grows with context (attention scales quadratically, MLP linearly), and accuracy holds at 0.83 multi-needle.
+
 The full per-layer trained configuration is the first sparse-attention setup we've found that gives BOTH meaningful end-to-end speedup AND substantially better multi-needle accuracy than training-free sparse. The 0.83 score has eval brittleness too — outputs like `'1234-WK3D'` (wrong by one char) count as misses; semantic accuracy is closer to dense.
 
 Total trained parameters: ~1.4M for the entire selector stack, vs ~7B in the base model. **Two orders of magnitude smaller than the base model**, training takes 3 minutes on a single L40S, and recovers most of the dense-attention multi-needle quality at 1.45× speedup.
