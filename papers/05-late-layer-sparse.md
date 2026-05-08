@@ -292,6 +292,19 @@ The 128k OOM in cycle 37 was the MLP intermediate (9.7 GB per layer for Qwen-7B 
 
 The 256k wall is the KV cache (14.6 GB at 256k for Qwen-7B's 28×4×128 KV shape × 2 bytes × 2 for K and V), not the MLP. Pushing further requires either KV cache offloading, KV quantization, or a model with smaller KV (e.g., MLA / MQA).
 
+Multi-needle scaling with the same trained-selector + MLP-chunked configuration:
+
+| Context | Multi-needle (4 needles, 3 seeds) | Avg latency | Dense baseline |
+|---|---|---|---|
+| 65k | 1.00 | 8.0 s | 12.0 s (cycle 22) |
+| 96k | 1.00 | 12.1 s | 18.4 s (cycle 44 single-needle) |
+| **128k** | **0.92** | **16.9 s** | **OOM** |
+| **192k** | **0.83** | **21.4 s** | **OOM** |
+
+Selectors trained at 16k generalize cleanly to 96k (1.00 recall) and degrade gracefully past that. At 128k and 192k, **the trained-sparse configuration achieves multi-needle accuracy that dense attention can't measure at all on this hardware** — it OOMs.
+
+Likely fixes for the 128k+ degradation: train selectors at 32k context (further reducing the train→test extrapolation gap), or train per-context-bucket selectors. Both are bounded scope follow-ups.
+
 **Full dense-attention multi-needle accuracy with 1.50× end-to-end speedup.** The selectors trained on 16k context generalize perfectly to 65k. Total trained parameters: ~1.4M (0.02% of base model). Training time: 99 s on 80 examples.
 
 This is the cleanest result: **the architectural finding (sparse attention works) + tiny per-layer trained selectors (close the multi-needle gap) + FlexAttention BlockMask kernel (real wall-clock speedup) compose into a working sparse-attention retrofit with no accuracy loss on the multi-needle benchmark that previously challenged training-free approaches.**
