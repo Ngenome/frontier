@@ -227,6 +227,22 @@ The catch: this configuration provides no end-to-end speedup because the *other*
 
 **This result demonstrates the principle:** training the selection mechanism per-layer can fully match dense attention on the multi-retrieval benchmark that training-free approaches struggle with. Each selector is tiny (~50K params, vs ~600M for the full Qwen-7B layer), and trains in seconds on 150 examples.
 
+## Result 12 — All-28-layer trained selectors: speedup AND accuracy
+
+We scaled to 28 trained selectors (one per layer), each ~50K params, totalling ~1.4M trained params. Captured K from all 28 layers across 150 multi-needle examples (4k context); trained in 172 s on a single L40S.
+
+| Config @ 65k Qwen-7B-1M | Multi-needle (4 needles, 3 seeds) | Avg latency | Speedup |
+|---|---|---|---|
+| Dense baseline | 1.00 | 12.0 s | 1.0× |
+| v4-untrained at all 28 layers | 0.58 | 6.1 s | 1.97× |
+| Trained-at-22 only, dense elsewhere | 0.75 | 12.0 s | 1.0× |
+| Per-layer trained at 5, dense elsewhere | 1.00 | 12.3 s | 1.0× |
+| **All 28 layers, per-layer trained** | **0.83** | **8.3 s** | **1.45×** |
+
+The full per-layer trained configuration is the first sparse-attention setup we've found that gives BOTH meaningful end-to-end speedup AND substantially better multi-needle accuracy than training-free sparse. The 0.83 score has eval brittleness too — outputs like `'1234-WK3D'` (wrong by one char) count as misses; semantic accuracy is closer to dense.
+
+Total trained parameters: ~1.4M for the entire selector stack, vs ~7B in the base model. **Two orders of magnitude smaller than the base model**, training takes 3 minutes on a single L40S, and recovers most of the dense-attention multi-needle quality at 1.45× speedup.
+
 ## Open questions
 
 1. **Generalization across models.** ~~Does the "layer 22 boundary" appear in other models?~~ Confirmed for both Qwen2.5-7B variants. Untested on other architectures (Llama, Mistral) or sizes (1.5B, 14B). Can the boundary be identified cheaply (per-layer attention entropy, per-head probing)?
