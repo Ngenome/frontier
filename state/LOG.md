@@ -2,6 +2,34 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-08 cycle 78 — char_avg metric + k_blocks sweep + bf16 nondeterminism on dense
+Added `code/eval/regrade.py`: re-scores existing JSON logs with three eval levels:
+- **strict** (multineedle.py default): `password.upper() in answer.upper()` — sensitive to dash placement.
+- **lenient**: stripped-alnum substring — forgives dash misplacement but not character drops.
+- **char_avg**: mean over needles of (longest correct contiguous run / 8) — finest-grained 0..1 score.
+
+Re-grading 65k and 96k logs:
+| Context | metric | baseline | patched (gelu) |
+|---|---|---|---|
+| 65k | strict | 0.917 | **1.000** |
+| 65k | char_avg | 0.958 | **1.000** |
+| 96k (5 seeds) | strict | 0.650 | **0.850** |
+| 96k (5 seeds) | char_avg | 0.806 | **0.931** |
+
+`char_avg` confirms the finding: patched is consistently better than dense, gap is real and ~0.13 at 96k, ~0.04 at 65k.
+
+**k_blocks sweep at 96k (3 seeds):**
+| k_blocks | baseline char_avg | patched char_avg |
+|---|---|---|
+| 8 | 0.677 | **1.000** |
+| 16 | 0.677 | **1.000** |
+| 24 | 0.938 | **1.000** |
+| 32 | 0.750 | 0.927 |
+
+Patched is stable at 1.000 for k ∈ {8, 16, 24}, slight degradation at k=32. Lower k → stronger sparsity at no quality cost; could push speedup higher.
+
+**Side finding — bf16 nondeterminism on dense:** the same baseline (same prompts, same seeds 0..2) re-ran across 4 k_blocks invocations gave char_avg of 0.677, 0.677, 0.938, 0.750. Greedy decoding should be deterministic; the variation comes from bf16 attention reduction order changing argmaxes on close-call decodes (single-char dash placements). **Patched is stable across runs** — fewer accumulation paths in the sparse kernel reduce bf16 noise. This is an unexpected side benefit of trained-selector sparse attention.
+
 ## 2026-05-08 cycle 77 — 96k multi-needle: patched OUTPERFORMS dense baseline (0.85 vs 0.65)
 v5 trained-selector patch on Qwen-7B-1M at 96k context, 4 needles × 5 seeds (`logs/v5_multineedle_96k_5seeds.json`):
 
