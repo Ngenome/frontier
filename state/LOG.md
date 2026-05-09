@@ -2,6 +2,29 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 118 — lit-scan refresh (agent-delegated, NEEDS VERIFICATION)
+Spawned an Explore-style subagent to scan 2025-2026 papers overlapping with cycles 75-110 findings (architectural inhomogeneity, layer-22 boundary, tiny per-layer trained selectors, sparse > dense at long context, two-tier decomposition). Cycle 49 had a prior lit scan at `papers/06-related-work.md`.
+
+**Agent reported these 10 papers not in 06-related-work.md** — **ALL ARXIV IDS NEED VERIFICATION before citing**:
+
+Most relevant (claimed):
+- **ASEntmax (arXiv:2506.16640, ICLR 2026)** — claimed to diagnose dense softmax's "attention dispersion / representational collapse" as the long-context failure mode and shows sparse (alpha-entmax) beats softmax 96.4% vs 0% on a Reverse task. **If real, this directly supports our cycle-77 inversion finding** with very similar mechanism framing.
+- **Stream / Sparse Tracing (arXiv:2510.19875)** — per-head sparse mask in O(T log T) on RULER. Closest claimed analogue to our per-layer recall@k.
+- **StreamIndex (arXiv:2605.02568)** — claimed DeepSeek-V3.2/V4 compressed-sparse-attention with learned per-layer top-k indexer. Engineering parallel to our 11K-param selector, but trained end-to-end at pretraining scale.
+- **ASA (arXiv:2511.00819)** — decomposes NSA into sliding/compressed/selective; claimed to find imbalanced per-layer sparsity beats uniform on long retrieval. Supports our tier story.
+- **SmolLM2 layer analysis (arXiv:2603.19348)** — claimed explicit layer-ablation showing layers NOT functionally interchangeable. Methodological parallel to our cycle 108-109 permutation test.
+
+Less relevant (claimed):
+- BSFA arXiv:2512.07011 — per-layer/head calibrated thresholds, training-free
+- Focus arXiv:2604.03260 — ~148K learnable centroids per layer
+- HISA arXiv:2603.28458 / InfLLM-V2 — hierarchical indexing
+- Math Theory of Top-k arXiv:2512.07647 — per-query TV-distance bound for top-k
+- Retrospective Sparse Attention arXiv:2508.09001 — periodic dense refresh; potential tension with our finding
+
+**WARNING:** subagents can fabricate plausible-looking arXiv IDs. The 2603/2604/2605 IDs (March-May 2026) are date-plausible but unverified. Before citing in the paper, the user should verify each paper exists by going to arxiv.org/abs/{id} or doing a Google Scholar search on the title.
+
+**No paper edits this cycle.** Findings logged here for the user to evaluate. If verified, ASEntmax is the strongest single citation candidate and should appear in Result 16 / Discussion alongside our inversion claim.
+
 ## 2026-05-09 cycle 109 — strong retrievers are interchangeable; moderates are not
 Companion to cycle 108. Same permutation test, but applied to STRONG retriever selectors instead.
 
