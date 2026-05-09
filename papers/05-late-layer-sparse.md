@@ -427,6 +427,36 @@ Selectors trained at 16k degrade gracefully up to ~3-4× extrapolation and fall 
 
 A future training run with deep-depth-weighted training data (e.g., 200 examples with 50% at depths 0.7-0.95) could test whether the cliff is closable. We did not run this experiment due to the previously-noted data-generation OOM history.
 
+## Result 21 — Skip-layer ablation: ~22 of 28 trained selectors are load-bearing
+
+Result 20 found that some layers' trained selectors had recall@4 = 0.000 — they pick the same fixed positions regardless of needles (Layer 1 most cleanly: block 505 in 3/3 96k seeds, blocks 477/427 each in 2/3). Hypothesis: those layers' selectors are non-load-bearing for retrieval.
+
+Direct test: keep selected layers DENSE (no trained selector) while patching the others, run multi-needle, see if quality holds.
+
+3 seeds × 96k × k_blocks=4, char_avg metric:
+
+| Skip layers | (size) | Patched char_avg | Speedup |
+|---|---|---|---|
+| (none — all 28 patched) | 0 | **1.000** | 1.94× |
+| {0, 1, 3} (mean recall < 0.30) | 3 | **1.000** | 1.83× |
+| {0, 1, 3, 15, 19, 24} (mean recall < 0.55) | 6 | **1.000** | 1.43× |
+| above + {6, 12, 18, 20} (mean recall < 0.70) | 10 | 0.917 | 1.41× |
+
+At 96k, 22 of 28 trained selectors are sufficient for full multi-needle quality. Quality breaks once we cross into "moderate retrievers" with mean recall 0.62-0.71.
+
+**At 65k the 6-layer skip is slightly costlier:** patched char_avg 0.958 vs full-patched 1.000 (0.042 drop). The cleaner "0 quality cost from 6-layer drop" was specific to 96k, where the dense-baseline-vs-patched gap (Result 16 inversion) gives the patched recipe more headroom. At 65k where baseline is already at 1.000, the marginal layers do contribute a small amount.
+
+**Bidirectional architectural inhomogeneity:**
+- **Top end (layers 23–27):** late layers tolerate any selector — Result 1 / cycles 18-21.
+- **Bottom + scattered (layers 0, 1, 3 reliably; 15, 19, 24 marginally):** early/marginal layers don't require any specific trained selector for retrieval — Result 21.
+- **Load-bearing middle (~22 layers):** layers 4-22 minus 15/19, plus 25/26/27. The trained-selector recipe gets its multi-needle quality from these.
+
+The original cycle-18 finding was that *some* attention layers tolerate cheap selection. The full picture is now richer: *some* attention layers don't need any specific selection signal at all (early non-retrievers), *some* tolerate any reasonable signal (late safe zone), and ~22 layers actually do the precise content-matching work where the trained selectors earn their parameters.
+
+**Deployment caveat.** Dropping layers makes them dense, which is slower at prefill (Result 17: ~2× slower than sparse). The 6-skip config loses 0.51× speedup (1.94× → 1.43×). So in production, install all 28 selectors; the droppability finding is a mechanism / interpretability result, not an inference optimization. The selector parameter cost is already trivial (~320K, 0.005% of base model), so there's no compelling reason to prune.
+
+**Implication for understanding what trained selectors do.** Late layers' selector parameters are spent learning *redundant* signals that downstream layers tolerate. Bottom-end selector parameters at layers 0-3 are largely dead weight. The interesting parameters live in the middle band — exactly where Result 18's parameter analysis showed the cycle-18 layer-22 boundary stands out at +44% above neighbors. The mechanism story in Result 18 (parameter statistics) and Result 20 (per-layer recall) and Result 21 (skip ablation) all converge: **the trained selectors do their real work in roughly layers 4-22 of the 28-layer network**, with a particularly precise contribution at the layer-22 boundary.
+
 ## Open questions
 
 1. **Generalization across tasks.** Multi-needle showed gaps; RULER multi-hop and MRCR are the natural next benchmarks. Is the 96k/128k inversion (sparse > dense) reproducible under those? It is the most surprising finding and warrants the sturdiest confirmation.
