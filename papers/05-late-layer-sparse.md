@@ -165,7 +165,15 @@ Eval is brittle at long context for both models; a sturdier benchmark (RULER, MR
 - 1.80× e2e and 2.12× prefill at 96k, **outperforming dense baseline** (0.931 vs 0.806 char_avg) — Result 16 inversion. Sparse + trained selectors prevents the placeholder-hallucination failure mode dense Qwen falls into at long context.
 - 128k single-process inference works in ~38 GB on the L40S (Cycle 16's "OOM" was a batched-eval artifact; Result 16 update).
 
-The cycle-77 inversion is the unexpected bonus: a sparse-attention modification can not only preserve quality but improve it on hard cases. Mechanism: trained selectors regularize attention focus, preventing the dense thin-spread that drops Qwen into placeholder mode at long context.
+**The cycle-77 inversion is the unexpected bonus, and its mechanism is two-tier (Result 22 below).** A sparse-attention modification can not only preserve quality but improve it on hard cases. Two complementary skip-layer experiments pinpoint *which* layers' trained selectors are responsible for the inversion benefit (vs the answer-correctness baseline):
+- Patch ONLY the 9 strongest content retrievers (mean recall ≥ 0.85) → patched and baseline char_avg are equal (no inversion).
+- Patch the other 19 layers (leave the 9 strong retrievers dense) → patched char_avg = 0.938 vs baseline 0.812 (inversion returns).
+
+So the 22 load-bearing layers from Result 21 split into two functional groups:
+- **Retrievers** (~9 layers, recall ≥ 0.85, including the layer-22 boundary). Their job is to find needle blocks. Dense and trained-selector both succeed; the trained selector here mostly costs no quality.
+- **Regularizers** (~13 layers, recall 0.55–0.85). Their job is to *focus attention*, not retrieve. In dense mode at long context, their attention spreads diffusely across 96k tokens; this thin-spread is what drops Qwen-7B-1M into placeholder hallucination on some seeds. Trained sparse selection at these layers forces top-k focus regardless of whether the top-k contains the actual needles, and that focus alone prevents the failure mode.
+
+This reconciles a puzzle in Result 20: average recall@4 across 28 layers is only 0.71, yet end-to-end char_avg is 0.93+. The arithmetic only works if some layers' selections weren't expected to hit needles in the first place. They aren't — those are the regularizers. The strong retrievers carry the answer through the residual stream; the regularizers exist to keep the residual stream from going diffuse.
 
 **Limits.** Selectors trained at 16k generalize cleanly to 65k–96k but show a recall cliff at depth 0.77 in 96k (Result 20: 42% per-layer recall on the deepest needle, vs 73-80% at shallower depths). Concrete generalization claim: **safe extrapolation up to ~5× training context length**. 32k-context training does not fix this cliff — the bottleneck is dataset diversity (80 examples may underweight deep depths) rather than training context length. End-to-end accuracy is buffered by multi-layer redundancy: even when only 12 of 28 layers carry a needle in their top-4, char_avg stays at 0.93 because the residual stream aggregates partial contributions.
 
@@ -465,6 +473,31 @@ The original cycle-18 finding was that *some* attention layers tolerate cheap se
 **Deployment caveat.** Dropping layers makes them dense, which is slower at prefill (Result 17: ~2× slower than sparse). The 6-skip config loses 0.51× speedup (1.94× → 1.43×). So in production, install all 28 selectors; the droppability finding is a mechanism / interpretability result, not an inference optimization. The selector parameter cost is already trivial (~320K, 0.005% of base model), so there's no compelling reason to prune.
 
 **Implication for understanding what trained selectors do.** Late layers' selector parameters are spent learning *redundant* signals that downstream layers tolerate. Bottom-end selector parameters at layers 0-3 are largely dead weight. The interesting parameters live in the middle band — exactly where Result 18's parameter analysis showed the cycle-18 layer-22 boundary stands out at +44% above neighbors. The mechanism story in Result 18 (parameter statistics) and Result 20 (per-layer recall) and Result 21 (skip ablation) all converge: **the trained selectors do their real work in roughly layers 4-22 of the 28-layer network**, with a particularly precise contribution at the layer-22 boundary.
+
+## Result 22 — The inversion mechanism is two-tier: retrievers + regularizers
+
+Result 16 reported that sparse + trained selectors *outperform* dense at 96k (0.931 vs 0.806 char_avg) — the inversion. We pin the mechanism with two complementary skip-layer experiments at 96k, 3 seeds, k_blocks=4.
+
+| Configuration | Patched layers | char_avg patched | char_avg baseline | Δ |
+|---|---|---|---|---|
+| All-28 patched (Result 16) | 0–27 | 0.931 | 0.806 | **+0.125** |
+| Patch ONLY strong retrievers (recall ≥ 0.85) | {4, 7, 9, 13, 14, 21, 22, 25, 27} | 0.938 | 0.938 | +0.000 |
+| Patch ALL EXCEPT strong retrievers | the other 19 layers | 0.938 | 0.812 | **+0.126** |
+
+The strong-retrievers-only configuration shows no inversion benefit — its char_avg matches dense baseline. The "skip strong, patch the others" configuration *recovers* the full inversion benefit. So the layers responsible for the inversion are NOT the strong retrievers; they're the moderate-recall layers between them.
+
+**Functional decomposition of the 22 load-bearing layers (Result 21):**
+
+| Tier | Layers | Mean recall@4 | Function |
+|---|---|---|---|
+| **Retrievers** | 4, 7, 9, 13, 14, 21, **22 (boundary)**, 25, 27 (~9 layers) | ≥ 0.85 | Identify needle blocks. Work in dense and patched. |
+| **Regularizers** | 2, 5, 6, 8, 10, 11, 12, 16, 17, 18, 20, 23, 26 (~13 layers) | 0.55–0.85 | Focus attention via top-k. Prevent dense's thin-spread / placeholder-hallucination failure. |
+| **Non-load-bearing** | 0, 1, 3, 15, 19, 24 (~6 layers) | < 0.55 | Drop with no quality cost (Result 21). |
+
+**Why this matters:**
+1. The recall@4 numbers in Result 20 (mean 0.71) under-predicted accuracy precisely because we treated all layers as retrievers. Half are regularizers, where hitting the actual needles is *not* the right success metric.
+2. The dense baseline's failure mode at 96k (placeholder hallucination on some seeds, Result 16) is caused by attention diffusion at the regularizer layers, not by retrieval failure at the strong-retriever layers. The strong retrievers continue to find needles in dense mode; what fails is the rest of the network's ability to maintain a focused hidden state long enough to actually emit the needles.
+3. **The trained-selector parameters at regularizer layers serve a different purpose than at retriever layers** — at regularizers, the selector merely needs to pick *some* concentrated subset of blocks, regardless of needle presence. This suggests cheaper alternatives at those layers (e.g., position-fixed top-k from cycle-95's layer-1 observation) might suffice — a follow-up worth running.
 
 ## Open questions
 
