@@ -2,6 +2,31 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 92 — selector recall: 65k vs 96k, 16k-trained vs 32k-trained
+Extending cycle 91's recall@k analysis. Same seed 0, same passwords, varying (a) test context length and (b) which trained-selector file.
+
+| Config | AVG recall@4 | #1 (d=0.17) | #2 (d=0.41) | #3 (d=0.58) | #4 (d=0.77) |
+|---|---|---|---|---|---|
+| 65k, 16k-trained selectors | 0.696 | 23/28 | 24/28 | 16/28 | 15/28 |
+| 96k, 16k-trained selectors (cycle 91) | 0.714 | 23/28 | 22/28 | 23/28 | 12/28 |
+| 96k, 32k-trained selectors | 0.705 | 26/28 | 18/28 | 22/28 | 13/28 |
+
+Two unexpected findings on top of cycle 91's mechanism story:
+
+1. **65k recall is not higher than 96k.** This goes against the cycle-91 hypothesis that long-context degradation is purely train→test extrapolation. With 16k-trained selectors and a 4× extrapolation (16k→65k), recall is 0.696 — essentially the same as 6× extrapolation (16k→96k) at 0.714. Single-seed noise is the obvious confound, but suggests the "trained at 16k" framing isn't the only explanation. **Needs multi-seed confirmation in a future cycle.**
+
+2. **32k-trained selectors don't fix the deep-needle problem.** At 96k:
+   - Needle #1 (depth 0.17): 32k-trained 26/28 vs 16k-trained 23/28 — slightly better on early needle
+   - Needle #4 (depth 0.77): 32k-trained 13/28 vs 16k-trained 12/28 — essentially identical, both bad
+   
+   This directly explains cycle 73's "32k-trained doesn't help on multi-needle." The bottleneck is **dataset diversity**, not training context length. With 80 multi-needle training examples, the depth-0.77 region may be under-represented enough that selectors don't generalize there regardless of training context.
+
+**Implications for paper / next steps:**
+- The "out-of-distribution depth" framing in cycle 91 was an oversimplification. The full picture: depth-0.77 retrieval is a hard task for ~50K-param selectors trained on 80 examples, and stretching the training context (16k → 32k) doesn't help; need MORE TRAINING DATA, not longer training contexts.
+- Result 13 in the paper ("longer-context training closes the multi-needle gap") was about end-to-end accuracy at 65k. The mechanism suggested by recall@k is more nuanced than that section claims — at deep needles, neither 16k- nor 32k-trained selectors are great at the per-layer level. The model may be compensating at higher levels (multi-layer aggregation, attention to recent question text) for individual selectors' weaknesses.
+
+Logs: `logs/selector_recall_65k_seed0_16ksel.json`, `logs/selector_recall_96k_seed0_32ksel.json`.
+
 ## 2026-05-09 cycle 91 — selector recall@k: what trained selectors actually pick
 Wrote `code/eval/selector_recall.py`: instruments `patched_forward` to capture, at each of 28 layers, which top-k content blocks the trained selector chose for the **last q-block** (the question region). Cross-references against the actual needle kv-block positions (computed by token-id substring search).
 
