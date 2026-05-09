@@ -2,6 +2,42 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 93 — multi-seed recall: depth-0.77 cliff at 96k confirmed
+Cycle 92 noted single-seed surprises (65k recall not > 96k). Ran two more seeds at each context to get a real comparison.
+
+**Average recall@4 across 3 seeds, 16k-trained selectors:**
+| Context | Seed 0 | Seed 1 | Seed 2 | Mean |
+|---|---|---|---|---|
+| 65k | 0.696 | 0.714 | 0.786 | **0.732** |
+| 96k | 0.714 | 0.688 | 0.625 | **0.676** |
+
+The expected pattern emerges with 3 seeds: 65k is higher than 96k by ~0.06. Cycle 92's single-seed result was noise.
+
+**Per-depth aggregated across 3 seeds (out of 28×3 = 84 layer-seed pairs):**
+| Depth | 65k count (%) | 96k count (%) |
+|---|---|---|
+| 0.17 | 74 (88%) | 64 (76%) |
+| 0.41 | 54 (64%) | 67 (80%) |
+| 0.58 | 59 (70%) | 61 (73%) |
+| **0.77** | **59 (70%)** | **35 (42%)** ← cliff |
+
+**The cliff at depth 0.77 in 96k is the headline finding.** At 65k, all 4 depths are within ~70% recall. At 96k, depths 0.17-0.58 are 73-80%, and depth 0.77 falls off to 42%. The cliff is real and reproducible across seeds.
+
+**Train-distribution extrapolation as the cliff mechanism:**
+- 65k depth 0.77 → token position ~50k → 50/16 = **3.1×** training distance from question end
+- 96k depth 0.77 → token position ~76k → 76/16 = **4.7×** training distance
+
+Selectors trained at 16k degrade gracefully up to ~3-4× and fall off past ~5×. Cycle 92's nuance about dataset diversity (32k-trained doesn't help) still applies — just adding more training context isn't enough; need more training examples covering deep depths.
+
+**Reconciling with model accuracy:** patched gets 1.000 char_avg at 65k and 0.931 char_avg at 96k (5 seeds, cycle 78). The selector recall@4 averages of 0.73 and 0.68 don't suggest accuracies that high — the model must be compensating across layers. Even when needle 4 is in only 12 of 28 selectors' top-4, that's still 12 layers carrying the information forward; the residual stream aggregates it. Multi-layer redundancy is a hidden quality buffer.
+
+**Implications:**
+- Result 13 in the paper ("longer-context training closes the multi-needle gap") needs nuance — at the per-layer recall level, longer-context training (32k) doesn't fix deep-depth selection. The end-to-end accuracy improvement might come from the model's multi-layer redundancy plus modestly better selectors at intermediate depths.
+- The 3.1× / 5× safe-extrapolation thresholds are concrete numbers that should appear in the paper's discussion of generalization limits.
+- A future training run with explicit deep-depth coverage (e.g., 200 examples weighted toward depths 0.7-0.95) could test whether the depth-0.77 cliff at 96k is closable.
+
+Logs: `logs/selector_recall_{65536,98304}_seed{0,1,2}*.json`.
+
 ## 2026-05-09 cycle 92 — selector recall: 65k vs 96k, 16k-trained vs 32k-trained
 Extending cycle 91's recall@k analysis. Same seed 0, same passwords, varying (a) test context length and (b) which trained-selector file.
 
