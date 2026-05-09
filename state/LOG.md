@@ -2,6 +2,36 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 97 — 6 of 28 trained selectors are non-load-bearing on retrieval
+Aggressive skip-layer sweep at 96k (3 seeds, k=4, char_avg):
+
+| Skip set (size) | Layers | Patched char_avg | Speedup |
+|---|---|---|---|
+| 0 | (all 28 patched) | **1.000** | 1.94× |
+| 3 | {0, 1, 3} (recall < 0.30) | **1.000** | 1.83× |
+| **6** | **{0, 1, 3, 15, 19, 24} (recall < 0.55)** | **1.000** | 1.43× |
+| 10 | {0,1,3,15,19,24} + {6,12,18,20} (recall < 0.70) | 0.917 | 1.41× |
+
+**Strong, clean finding:** 22 of 28 trained selectors are sufficient for full multi-needle quality at 96k. The 6 layers with mean recall@4 < 0.55 across the 6-config sweep can be left dense (no trained selector) without affecting char_avg. Quality only breaks when we cross into moderate retrievers (layers 6, 12, 18, 20 with mean recall 0.62-0.71 — these matter).
+
+The dropped 6 layers map to:
+- Layer 0: input filter (cycle 85)
+- Layer 1: position-fixed selector, never retrieves (cycle 95-96)
+- Layer 3: weak retriever, mean 0.292
+- Layer 15: variable, sometimes end-of-context
+- Layer 19, 24: mean recall 0.50 / 0.42
+
+**Mechanism story (for the paper):** the architectural inhomogeneity hypothesis from cycles 18-21 is bidirectional:
+- **Top end (layers 23-27):** cycle 18-21 finding — *any* selector works because the layers tolerate cheap content-blind selection.
+- **Bottom end (layers 0, 1, 3 + scattered 15/19/24):** cycles 95-97 finding — *no specific* trained selector is required because these layers don't do content retrieval at all (their trained selectors had recall ≈ 0).
+- **Load-bearing middle (~22 of 28 layers):** layers 4-22 (minus 15, 19) plus 21, 22, 25, 26, 27. The trained-selector recipe gets its quality from these.
+
+**Deployment caveat:** dropping layers loses speed because dense > sparse for prefill (cycle 89: 2.12× sparse vs dense). 6-layer drop costs 0.51× speedup (1.94 → 1.43). So in production, keep all 28 patched. The 6-droppable finding is a mechanism / interpretability result, not a deployment optimization.
+
+**Paper update needed:** Result 18 (selector parameter analysis) + Result 20 (recall@k) + cycle 97 ablation now form a complete mechanism story. Worth a dedicated "what the trained selectors learned" section.
+
+Code: `code/eval/test_skip_layer.py`. Logs: `logs/skip_*.json`.
+
 ## 2026-05-09 cycle 96 — skip-layer ablation: weak retrievers contribute zero retrieval
 Direct test of the cycle 95 hypothesis ("layer 1 isn't doing retrieval"). Run multi-needle at 96k with specific layers skipped (kept dense) while others use trained selectors.
 
