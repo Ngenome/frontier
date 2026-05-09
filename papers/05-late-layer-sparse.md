@@ -153,14 +153,23 @@ Eval is brittle at long context for both models; a sturdier benchmark (RULER, MR
 
 ## Discussion
 
-**The architectural inhomogeneity is the headline.** Common framing treats every attention layer as performing identical work. These results suggest at least three regimes in a long-context-trained model:
-1. **Late "context-shaping" layers (23-27 for this model).** Already have the relevant info from earlier layers; just need any reasonable scaffold to integrate into the output. Tolerate any selector.
-2. **Boundary "retrieval" layer (22).** Performs the actual content-dependent retrieval; requires precise (Q·K-derived) selection. Cheap proxies fail catastrophically.
-3. **Early "feature-mixing" layers (0-21).** Require full Q·K for selection but tolerate sparse attention output (sparse mask + restricted attention).
+**The architectural inhomogeneity is the headline — and it's bidirectional.** Common framing treats every attention layer as performing identical work. These results suggest at least four regimes in a long-context-trained model. The original cycle-18 finding identified the first two; Results 18–21 (parameter analysis + per-layer recall + skip ablation) added the bottom-end picture:
 
-**The win is real but bounded.** 1.70× end-to-end speedup at 65k with no single-needle accuracy loss is a clean result. Multi-needle reveals the cap: training-free selection has limited recall on tasks that require finding multiple non-adjacent items. Closing that gap probably requires a small trained selector (~1M params), which crosses the "training-free" line — but is still much cheaper than full pretraining.
+1. **Late "context-shaping" layers (23-27 for Qwen-7B).** Already have the relevant info from earlier layers; just need any reasonable scaffold to integrate into the output. Tolerate *any* selector — including content-blind anchor / lsh / mean.
+2. **Boundary "retrieval" layer (22).** Performs the actual content-dependent retrieval; requires precise selection. Cheap proxies fail catastrophically. Trained selector at this layer has 1.000 recall@4 across all configs.
+3. **Load-bearing middle layers (~4-22 minus a few weak retrievers).** Require trained selection for full multi-needle quality; per-layer recall@4 is 0.83-0.96.
+4. **Early non-retrieval layers (0, 1, 3 reliably; 15, 19, 24 marginally).** Don't perform retrieval at all — their trained selectors pick fixed positions regardless of needles (layer 1: 0.000 recall across 6 configs). Skipping them costs nothing on multi-needle quality at 96k. They're doing other work (input filtering, attention sinks, learned positional bias) that the dense forward handles fine.
 
-**Comparison with concurrent work.** SubQ (Subquadratic Inc., May 2026) reports 52.2× prefill speedup at 1M with their proprietary SSA mechanism, trained end-to-end. Our retrofit cannot match a from-scratch trained mechanism at the architectural level (we share the dense layers). What we show is that *some* of the speedup is attainable without any training, by exploiting the layer-wise inhomogeneity that already exists in long-context-trained models.
+**The win is real and quantified.** With trained selectors at all 28 layers (~320K total params, 0.005% of the base model, trained in 99 s on 80 examples):
+- 1.58× end-to-end and 2.12× prefill speedup at 65k, no quality loss (1.000 char_avg).
+- 1.80× e2e and 2.12× prefill at 96k, **outperforming dense baseline** (0.931 vs 0.806 char_avg) — Result 16 inversion. Sparse + trained selectors prevents the placeholder-hallucination failure mode dense Qwen falls into at long context.
+- 128k single-process inference works in ~38 GB on the L40S (Cycle 16's "OOM" was a batched-eval artifact; Result 16 update).
+
+The cycle-77 inversion is the unexpected bonus: a sparse-attention modification can not only preserve quality but improve it on hard cases. Mechanism: trained selectors regularize attention focus, preventing the dense thin-spread that drops Qwen into placeholder mode at long context.
+
+**Limits.** Selectors trained at 16k generalize cleanly to 65k–96k but show a recall cliff at depth 0.77 in 96k (Result 20: 42% per-layer recall on the deepest needle, vs 73-80% at shallower depths). Concrete generalization claim: **safe extrapolation up to ~5× training context length**. 32k-context training does not fix this cliff — the bottleneck is dataset diversity (80 examples may underweight deep depths) rather than training context length. End-to-end accuracy is buffered by multi-layer redundancy: even when only 12 of 28 layers carry a needle in their top-4, char_avg stays at 0.93 because the residual stream aggregates partial contributions.
+
+**Comparison with concurrent work.** SubQ (Subquadratic Inc., May 2026) reports 52.2× prefill speedup at 1M with their proprietary SSA mechanism, trained end-to-end. Our retrofit cannot match a from-scratch trained mechanism at the architectural level (we share the dense layers). What we show is that meaningful speedup-with-quality (~2× prefill, ~1.6-1.8× e2e at 65-96k) is attainable with **0.005% of base-model parameters** and 99 s of selector training, by exploiting the layer-wise inhomogeneity that already exists in long-context-trained models. The bidirectional inhomogeneity (Results 1, 18-21) is itself a contribution to the literature on layer-wise attention sparsity (cf. `papers/06-related-work.md`).
 
 ## Result 9 — Boundary location depends on capacity, not just depth
 
@@ -239,7 +248,7 @@ The catch: this configuration provides no end-to-end speedup because the *other*
 
 ## Result 12 — All-28-layer trained selectors: speedup AND accuracy
 
-We scaled to 28 trained selectors (one per layer), each ~50K params, totalling ~1.4M trained params. Captured K from all 28 layers across 150 multi-needle examples (4k context); trained in 172 s on a single L40S.
+We scaled to 28 trained selectors (one per layer), each ~11K params (4 small linears: token_proj 128→64, attn_score 64→1, token_to_summary 64→16, q_proj 128→16), totalling **~320K trained params** (the saved `.pt` file is 1.35 MB which earlier cycles mistakenly read as ~1.4M params; cycle 85 corrected the count by adding up the linear shapes). Captured K from all 28 layers across 150 multi-needle examples (4k context); trained in 172 s on a single L40S.
 
 | Config @ 65k Qwen-7B-1M | Multi-needle (4 needles, 3 seeds) | Avg latency | Speedup |
 |---|---|---|---|
@@ -285,7 +294,7 @@ The same per-layer trained-selector recipe (32 small selectors, ~50K params each
 
 The recipe transfers across architecture families: Mistral's 32-layer GQA attention works with the same trained-selector approach as Qwen-7B-1M. Multi-needle accuracy matches dense baseline (0.92 in both cases — and the dense 0.92 is partly eval brittleness, real semantic recall is higher).
 
-**Conclusion of the trained-selector experiments:** the per-layer trained selectors transform the architectural finding from "training-free retrofit with a multi-needle accuracy cost" into "minimal-training retrofit (~1.4-1.5M total params, ~3 minutes training) that preserves dense-attention accuracy at meaningful speedup, across architecture families."
+**Conclusion of the trained-selector experiments:** the per-layer trained selectors transform the architectural finding from "training-free retrofit with a multi-needle accuracy cost" into "minimal-training retrofit (~320K total params for Qwen-7B-1M / ~365K for Mistral-7B, ~99-172 s training) that preserves dense-attention accuracy at meaningful speedup, across architecture families."
 
 ## Result 15 — Pushing end-to-end past 96k via MLP chunking
 
@@ -315,13 +324,13 @@ Selectors trained at 16k generalize cleanly to 96k (1.00 recall) and degrade gra
 
 Likely fixes for the 128k+ degradation: train selectors at 32k context (further reducing the train→test extrapolation gap), or train per-context-bucket selectors. Both are bounded scope follow-ups.
 
-**Full dense-attention multi-needle accuracy with 1.50× end-to-end speedup.** The selectors trained on 16k context generalize perfectly to 65k. Total trained parameters: ~1.4M (0.02% of base model). Training time: 99 s on 80 examples.
+**Full dense-attention multi-needle accuracy with 1.58× end-to-end speedup at 65k** (Result 17 with proper warmup). The selectors trained on 16k context generalize perfectly to 65k and outperform dense at 96k (Result 16 inversion).
 
 This is the cleanest result: **the architectural finding (sparse attention works) + tiny per-layer trained selectors (close the multi-needle gap) + FlexAttention BlockMask kernel (real wall-clock speedup) compose into a working sparse-attention retrofit with no accuracy loss on the multi-needle benchmark that previously challenged training-free approaches.**
 
-The full per-layer trained configuration is the first sparse-attention setup we've found that gives BOTH meaningful end-to-end speedup AND substantially better multi-needle accuracy than training-free sparse. The 0.83 score has eval brittleness too — outputs like `'1234-WK3D'` (wrong by one char) count as misses; semantic accuracy is closer to dense.
+The full per-layer trained configuration is the first sparse-attention setup we've found that gives BOTH meaningful end-to-end speedup AND multi-needle accuracy *better than dense* at long context. The 0.83 score at 192k has eval brittleness too — outputs like `'1234-WK3D'` (wrong by one char) count as misses on strict eval; char_avg gives a fairer 0–1 score.
 
-Total trained parameters: ~1.4M for the entire selector stack, vs ~7B in the base model. **Two orders of magnitude smaller than the base model**, training takes 3 minutes on a single L40S, and recovers most of the dense-attention multi-needle quality at 1.45× speedup.
+Total trained parameters: **~320K** for the entire selector stack (28 × ~11K), vs 7B in the base model — **0.005%** of the base model. Training takes 99 s on a single L40S, and per Result 21, only ~22 of those 28 selectors are actually load-bearing on retrieval (the others are non-load-bearing layers that don't need any specific selector).
 
 ## Result 16 — Sparse outperforms dense at long context (96k and 128k)
 
