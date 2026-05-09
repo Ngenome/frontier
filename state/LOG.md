@@ -618,7 +618,9 @@ Speedup smaller than LOG-recorded 1.50× at 65k (cycle 68); likely first-iterati
 1. Don't stop AWS instances during regional capacity shortages — work in place.
 2. Save GPU helper scripts to `~/frontier-research/code/`, never `/tmp`.
 
-## TL;DR — current state (cycle 42, 2026-05-07)
+## TL;DR — historical snapshot through cycle 73 (frozen 2026-05-07; current state lives in STATUS.md)
+
+This TL;DR was the rolling current-state summary through cycle 73. Since then it's been buried by cycles 75-110 entries above (LOG is append-newest-at-top). For the current state, see `STATUS.md` at the project root, which is updated each major-finding cycle. This snapshot is preserved for archival reference.
 
 **Research line: layer-selective sparse attention.** Training-free retrofit on Qwen2.5-7B-Instruct-1M.
 - Architecture: layer-22 boundary; cheap selectors (anchor) work for layers 23-27, full Q·K block-MAX needed for 0-22. 100% layer coverage at decode preserves single-needle accuracy.
