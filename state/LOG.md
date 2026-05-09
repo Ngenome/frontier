@@ -2,6 +2,35 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 108 — moderate selectors are LAYER-SPECIFIC, not interchangeable
+Permutation test for the cycle 105/107 open question: are moderate-retriever selectors interchangeable?
+
+Setup: 3 seeds at 96k, k=4. Random permutation σ of 13 moderate-retriever layers (each layer's selector replaced by another moderate layer's selector). Strong retrievers keep their own trained selectors; weak layers stay dense.
+
+| Config @ 96k Qwen-7B-1M, 3 seeds | strict | char_avg | patched − base |
+|---|---|---|---|
+| Baseline (dense, no patch) | 0.583 | 0.688 | — |
+| **A. All 28 trained at original layers** | **1.000** | **1.000** | **+0.31** |
+| **B. Strong original + PERMUTED moderates + weak dense** | **0.500** | **0.583** | **−0.10** |
+| C. Strong only (moderates+weak dense) | 0.917 | 0.948 | +0.26 |
+
+**Permuting the moderate selectors collapses quality below dense baseline.** char_avg 0.583 (B) vs 0.688 (dense) vs 0.948 (strong-only) vs 1.000 (original).
+
+**This refutes the regularizer-interchangeability hypothesis I sketched in cycle 105.** Moderate selectors are *layer-specific* — applying the wrong one is worse than no patching at all.
+
+Mechanism story now constrained on three sides:
+- Cycle 18 / 107: cheap content-blind selection at strong retrievers fails (need precise content)
+- Cycle 96-97: weak retrievers' selectors are non-load-bearing (skip them, no quality cost)
+- **Cycle 108: moderate retrievers' selectors are layer-specific, not interchangeable** (permute → quality collapse)
+
+Refined characterization of moderate-tier selectors: not "any top-k focus suffices" (refuted) but "picking blocks whose features match the layer's specific representation space." They sit between pure retrieval (exact needle finding) and pure regularization (any focused subset) — they're doing **aligned regularization**, with patterns specific to their layer's feature distribution.
+
+**Implication for the paper:** Result 22's "regularizer-tier selectors might be replaceable with cheaper schemes" suggestion is likely wrong. The trained-selector parameters at moderate layers DO encode useful layer-specific signal, just not the same kind as at strong retrievers.
+
+The deeper question — what specifically the moderate selectors learn that's not exact needle recall but is layer-specific — would need probing-style analysis (compare moderate selector outputs to layer activation patterns). Future cycle.
+
+Logs: `logs/permute_moderates_96k.json`. Code: `code/eval/test_permute_moderates.py`.
+
 ## 2026-05-09 cycle 107 — v4 (training-free) at 96k FAILS worse than dense
 Constraint test for the cycle 104-105 mechanism story. Run training-free v4 (head-0 Q·K block-mean × per-token K block-MAX, no learned selectors) at all 28 layers, multi-needle 96k, 5 seeds:
 
