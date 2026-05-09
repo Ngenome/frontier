@@ -2,6 +2,21 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 119 — verified the strongest cycle-118 claim (ASEntmax is REAL)
+Sent verification follow-up to the lit-scan agent. Two of the cycle-118 IDs checked:
+
+**arXiv:2506.16640 = REAL.** "Long-Context Generalization with Sparse Attention" by Vasylenko, Pitorro, Martins. ICLR 2026. Abstract opens: *"as sequence length increases, non-informative tokens accumulate attention probability mass, leading to dispersion and representational collapse."* This is **almost verbatim our cycle-77/104 mechanism story for the inversion** — concurrent work converging on the same mechanism diagnosis through a different attack (alpha-entmax replacing softmax, vs our trained block-sparse top-k). Strong citation candidate for Result 16 / Discussion alongside our finding.
+
+The cycle-118 claim about "96.4% vs 0% on Reverse task" was NOT verified — likely confabulated by the agent (specific numbers it didn't actually read in the abstract). Mechanism framing matches; specific numbers require reading the PDF before citing.
+
+**arXiv:2511.00819 = REAL but mischaracterized in cycle 118.** Real title: "Optimizing Native Sparse Attention with Latent Attention and Local Global Alternating Strategies" by Hu, Tan, Zhang. The cycle-118 "ASA" label and "imbalanced per-layer sparsity beats uniform" framing were agent confabulation. The actual finding is that *alternating* local/global attention across layers beats fixed patterns — related but not the same angle.
+
+**Lesson:** subagents can fabricate specific details (numbers, method names, framing) even when the underlying paper IDs are real. Verifying paper TITLES is necessary; verifying CLAIMS requires reading the paper itself. Will treat the cycle-118 list as "candidate citations to read" rather than "facts ready for citation."
+
+The remaining cycle-118 IDs (2510.19875 / 2605.02568 / 2603.19348 / 2512.07011 / 2604.03260 / 2603.28458 / 2512.07647 / 2508.09001) are unverified. Likely some are real and some confabulated. Recommend the user verify each before citing.
+
+**For the paper:** the ASEntmax mechanism convergence is publishable insight. Our work + theirs independently identify "softmax attention dispersion at long context" as the failure mode. Our retrofit + their pretraining-time attack are complementary fixes. Worth a paragraph in the Discussion's "Comparison with concurrent work" section.
+
 ## 2026-05-09 cycle 118 — lit-scan refresh (agent-delegated, NEEDS VERIFICATION)
 Spawned an Explore-style subagent to scan 2025-2026 papers overlapping with cycles 75-110 findings (architectural inhomogeneity, layer-22 boundary, tiny per-layer trained selectors, sparse > dense at long context, two-tier decomposition). Cycle 49 had a prior lit scan at `papers/06-related-work.md`.
 
