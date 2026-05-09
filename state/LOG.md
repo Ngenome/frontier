@@ -2,6 +2,33 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 96 — skip-layer ablation: weak retrievers contribute zero retrieval
+Direct test of the cycle 95 hypothesis ("layer 1 isn't doing retrieval"). Run multi-needle at 96k with specific layers skipped (kept dense) while others use trained selectors.
+
+3 seeds, 96k Qwen-7B-1M, k_blocks=4, char_avg metric:
+
+| Skip layers | Patched char_avg | Speedup |
+|---|---|---|
+| nothing (all 28 patched) | **1.000** | 1.94× |
+| {0} | **1.000** | 1.57× (noisy) |
+| {1} | **1.000** | 1.78× |
+| {0, 1} | 0.948 | 1.76× |
+| {0, 1, 3, 15} | 0.969 | 1.80× |
+
+**Strong validation of cycle 95.** Skipping layer 1 alone preserves char_avg at 1.000 — its trained selector contributes literally zero to retrieval quality, just as its 0.000 recall@4 across 6 configs predicted. Layer 0 alone is also droppable (1.000), consistent with cycle 85's classification of layer 0 as input-filter-not-retriever.
+
+Combining {0, 1}: slight drop to 0.948 char_avg. Suggests they contribute marginally and overlapping-ly to *something*, not retrieval per se. Adding {3, 15} on top doesn't worsen meaningfully (0.969). So weak-retriever layers individually don't matter; ≥2 of them combined begin to.
+
+**Implications:**
+- Selectors at "weak retriever" layers (per cycle 95: layers 0, 1) were essentially dead weight on the retrieval task. The trained-selector recipe gets full quality from ~20-22 layers; the others provide marginal contributions (or none).
+- **Pruning candidate:** drop layer 1's selector entirely → ~11K params saved with no quality cost. Layer 0 also droppable individually but combining loses a little.
+- **Compute angle:** dropping a layer's selector means that layer is dense at prefill — slower (cycle 89: 2.12× sparse vs dense prefill speedup). So pruning saves params but costs compute. Selector params are tiny anyway (~11K each), so pruning isn't a useful optimization — but the *finding* (some layers' trained selection is non-load-bearing) is informative for understanding the recipe's mechanism.
+- **Reframe the architectural-inhomogeneity story:** cycle 18-21 found 5 layers (23-27) tolerate ANY selector. Cycle 95+96 finds at the OPPOSITE extreme — some early layers don't NEED any specific trained selector either. The "matters most" zone is layers 4-27 minus the few weak ones.
+
+Baseline noise across 5 runs of identical prompts (0.688, 0.688, 0.750, 0.812, 0.885 char_avg) reproduces the cycle 83 batched-eval bf16 nondeterminism finding cleanly. Patched stays 1.000 / 0.948 / 0.969 / 1.000 — much smaller variance.
+
+Code: `code/eval/test_skip_layer.py`. Logs: `logs/skip_*.json`.
+
 ## 2026-05-09 cycle 95 — corrected per-layer recall picture; layer 1 never retrieves
 Aggregated cycle 91-93 recall data across 6 configs (3 seeds × 2 contexts {65k, 96k}). Computed mean / min / max recall@4 per layer. Cleans up the cycle 91 narrative.
 
