@@ -1,6 +1,6 @@
 # Status — when you wake up
 
-Date: 2026-05-09 morning (overnight cycles 75–98), ~98 autonomous cycles, ~7.5 GPU-hours used out of 100 cap.
+Date: 2026-05-09 morning (overnight cycles 75–110), ~110 autonomous cycles, ~8 GPU-hours used out of 100 cap.
 
 ## TL;DR — the major novel results
 
@@ -17,7 +17,12 @@ Date: 2026-05-09 morning (overnight cycles 75–98), ~98 autonomous cycles, ~7.5
 
 **(2) Sparse beats dense at long context.** At 96k and 128k, dense Qwen-7B-1M falls into placeholder hallucination ("password #1: 1234-XXXX, ...") on some seeds; trained selectors never do.
 
-**(3) Mechanism: bidirectional architectural inhomogeneity.** Per-layer recall@4 instrumentation + skip-layer ablation reveal that 22 of 28 trained selectors are load-bearing (layers ~4-22, especially the layer-22 boundary at recall 1.00 across all configs). Late layers (23-27) tolerate any selector (Result 1, original finding); early layers (0, 1, 3) don't need any specific trained selector (Results 20-21, new). The trained selectors earn their parameters in the middle band.
+**(3) Mechanism: tier-dependent functional decomposition.** Per-layer recall@4 + skip-layer ablation + permutation tests reveal three tiers (Results 18, 20, 21, 22):
+- **9 strong retrievers** (recall ≥ 0.85, esp. layer-22 boundary at 1.00): find needles. Transferable — permuting them costs only 0.07 char_avg.
+- **13 moderate retrievers** (recall 0.55–0.85): provide layer-bound aligned-regularization. Permuting them collapses char_avg by 0.42 (worse than dense baseline).
+- **6 weak retrievers** (recall < 0.55): non-load-bearing — droppable with no quality cost.
+
+Functional decomposition of 320K trained params: ~100K transferable + ~140K layer-bound + ~70K dead weight. Substituting trained selection with cheap content-blind selection (v4 at all 28 layers) gives char_avg 0.675 — *worse* than dense baseline 0.944. **Training is essential at long context** to prevent both the cycle-18 "cheap fails at strong retrievers" failure AND the dense "thin-spread placeholder hallucination" failure.
 
 **(4) Generalization limit:** safe extrapolation up to ~5× training context length before deep-needle recall collapses. Selectors trained at 16k generalize cleanly to 65-96k; cliff at depth 0.77 in 96k (4.7× extrapolation).
 
@@ -39,7 +44,7 @@ originals = patch_all_v5(model, selectors, block_size=128, k_blocks=4)
 restore(model, originals)  # back to dense
 ```
 
-## What changed this week (cycles 75–98, all overnight)
+## What changed this week (cycles 75–110, all overnight)
 
 **Recovery & reproduction (75-78):**
 - **Recovered from instance OS hang** (cycle 75): `/tmp` scripts wiped, but selector tensors and 37 GB of training data survived. Loader durably reconstructed at `code/eval/sparse_attn_patch_v5.py`.
@@ -68,7 +73,16 @@ restore(model, originals)  # back to dense
 - **Multi-seed recall + 32k-trained comparison** (cycles 92-93): with 3 seeds, **65k recall 0.732 > 96k recall 0.676**. Cliff at depth 0.77 in 96k (42% recall vs 73-80% at shallower depths). Mechanism: 96k depth 0.77 = 4.7× training distance. **Safe extrapolation up to ~5× training context length** before deep-needle recall collapses. 32k-trained selectors don't fix the cliff — bottleneck is data diversity, not training context length.
 - **Per-layer recall corrected and aggregated** (cycle 95): cycle 91's "layer 15 picks end-of-context" was a single-seed artifact. Cleaner finding: **layer 1 has recall 0.000 across ALL 6 configs** — picks the same fixed block range regardless of needles. Position-fixed selector, not content-based.
 - **Skip-layer ablation: 22 of 28 selectors load-bearing** (cycles 96-97): drop 6 weak-retriever layers (0, 1, 3, 15, 19, 24) → quality preserved at 1.000 char_avg at 96k (slight 0.04 drop at 65k). Quality breaks when crossing into moderate retrievers. Bidirectional architectural inhomogeneity: late layers tolerate any selector AND early layers don't need any specific one.
-- **Paper Result 21 added** (cycle 98): mechanism story now convergent across Result 18 (parameter statistics), Result 20 (recall@4), Result 21 (skip ablation). Trained selectors do real work in layers 4-22 (especially the layer-22 boundary).
+- **Paper Result 21 added** (cycle 98): mechanism story across Result 18 (parameter statistics), Result 20 (recall@4), Result 21 (skip ablation). Trained selectors do real work in layers 4-22.
+
+**Mechanism deep-dive (cycles 103-110):**
+- **Cycle 89 decode-overhead claim refuted** (cycle 103): direct A/B test of "patch throughout" vs "patch only for prefill" → bit-identical timing. The cycle-89 "0.74× decode" was a `torch.compile` overhead artifact in the linear-fit slope. Deployment story simplifies: install patch and run normally.
+- **Two-tier inversion mechanism** (cycle 104): patching ONLY strong retrievers gives no inversion benefit (0.938 vs baseline 0.938); patching the OTHER 19 layers gives the full inversion (0.938 vs 0.812). The cycle-77 inversion comes from sparse attention at the *moderate* retrievers, not the strong ones.
+- **Inversion is context-specific** (cycle 106): at 65k where dense doesn't fail, the regularization mechanism doesn't fire. The two-tier mechanism only activates when there's a placeholder-hallucination failure to prevent (96k+).
+- **v4 (training-free) FAILS worse than dense at 96k** (cycle 107): char_avg 0.675 vs dense 0.944. Refutes "any top-k focus prevents failure" — top-k restriction alone isn't the inversion mechanism. Trained selection is essential.
+- **Moderate selectors are layer-specific** (cycle 108): permuting trained selectors among the 13 moderate-retriever layers collapses char_avg from 1.000 to 0.583 (worse than dense). Each moderate selector learned layer-specific patterns.
+- **Strong selectors are ~interchangeable** (cycle 109): permuting the 9 strong retriever selectors only drops char_avg by 0.07 (vs 0.42 for moderates). Strong retrievers all do the same job (find needles) and that function transfers across layers; moderates do layer-bound work.
+- **Paper Results 22 finalized** (cycles 105, 108, 110): mechanism story converges to a tier-dependent layer-specificity claim. 320K trained params split into ~100K transferable (strong) + ~140K layer-bound (moderate) + ~70K dead weight (weak).
 
 ## Architecture story across the project
 
