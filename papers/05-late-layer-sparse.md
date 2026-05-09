@@ -497,7 +497,23 @@ The strong-retrievers-only configuration shows no inversion benefit — its char
 **Why this matters:**
 1. The recall@4 numbers in Result 20 (mean 0.71) under-predicted accuracy precisely because we treated all layers as retrievers. Half are regularizers, where hitting the actual needles is *not* the right success metric.
 2. The dense baseline's failure mode at 96k (placeholder hallucination on some seeds, Result 16) is caused by attention diffusion at the regularizer layers, not by retrieval failure at the strong-retriever layers. The strong retrievers continue to find needles in dense mode; what fails is the rest of the network's ability to maintain a focused hidden state long enough to actually emit the needles.
-3. **The trained-selector parameters at regularizer layers serve a different purpose than at retriever layers** — at regularizers, the selector picks blocks whose features match the layer's specific representation space, even though those blocks aren't always the exact needles. **Update (cycle 108 follow-up):** the regularizer selectors are *not* freely interchangeable. Permuting the trained selectors among the 13 moderate-retriever layers collapses quality from 1.000 to 0.583 char_avg (worse than dense baseline). So while a regularizer-tier selector doesn't need to find needles precisely, it does need to be the *correct* layer-specific selector. The cleaner characterization of these layers' role is **aligned regularization** — focused attention onto layer-specific block patterns — rather than generic top-k restriction. Substituting cheaper content-blind selectors at moderate layers is unlikely to work.
+3. **The trained-selector parameters at regularizer layers serve a different purpose than at retriever layers** — at regularizers, the selector picks blocks whose features match the layer's specific representation space, even though those blocks aren't always the exact needles.
+
+**Permutation tests confirm a tier-dependent layer-specificity gradient.** Random permutation of trained selectors *within* each tier:
+
+| Tier permuted | Original char_avg | Permuted char_avg | Δ |
+|---|---|---|---|
+| Strong retrievers (9 layers, recall ≥ 0.85) | 0.906 | 0.833 | **−0.07** |
+| Moderate retrievers (13 layers, recall 0.55–0.85) | 1.000 | 0.583 | **−0.42** |
+
+**Strong-retriever selectors are roughly interchangeable** — permuting them costs ~0.07 char_avg, suggesting they all encode similar "find needle blocks" functions that translate across layers in the strong band. **Moderate-retriever selectors are emphatically NOT interchangeable** — permuting them collapses char_avg below dense baseline (0.583 vs 0.688), worse than no patching at all. So while a regularizer-tier selector doesn't need to find needles precisely, it does need to be the *correct* layer-specific selector.
+
+Functional decomposition of the 320K trained params:
+- ~100K (9 strong × 11K): **transferable** needle-finding signal — interchangeable across the strong band.
+- ~140K (13 moderate × 11K): **layer-bound** aligned-regularization signal — each picks blocks aligned with that specific layer's feature distribution.
+- ~70K (6 weak × 11K): non-load-bearing (Result 21).
+
+This refines the mechanism: the trained-selector recipe encodes two *qualitatively different* signals at different points in the network. One transferable, one layer-bound. Substituting either with cheaper content-blind selection breaks both functions simultaneously — running training-free v4 (head-0 Q·K block-mean × per-token K block-MAX) at all 28 layers gives char_avg 0.675 at 96k, *worse* than dense baseline (0.944) by 0.27. Training is essential at long context, not just helpful: it prevents both the cycle-18 "cheap selector fails at strong retrievers" failure mode AND the dense "thin-spread placeholder hallucination" failure mode (Result 16).
 
 ## Open questions
 
