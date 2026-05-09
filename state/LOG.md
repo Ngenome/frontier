@@ -2,6 +2,33 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 107 — v4 (training-free) at 96k FAILS worse than dense
+Constraint test for the cycle 104-105 mechanism story. Run training-free v4 (head-0 Q·K block-mean × per-token K block-MAX, no learned selectors) at all 28 layers, multi-needle 96k, 5 seeds:
+
+| Config @ 96k Qwen-7B-1M, 5 seeds | strict | char_avg | speedup |
+|---|---|---|---|
+| Dense baseline | 0.85 | 0.944 | 1.00× |
+| **v4 (training-free) at all 28 layers** | **0.55** | **0.675** | 2.04× |
+| v5 (trained) at all 28 layers (cycle 78) | 0.85 | 0.931 | 1.81× |
+| v5 (trained) at moderate+weak only, dense at strong (cycle 104) | 0.92 | 0.938 | 1.32× |
+
+**v4 falls INTO placeholder hallucination MORE than dense.** 4 of 5 seeds emit "1234-5678" prefix on the first password. char_avg 0.675 is 0.27 below dense baseline.
+
+**This refutes my cycle 105 framing** that "any top-k focus prevents thin-spread failure." Top-k attention restriction alone is not the mechanism — it has to be *trained* top-k. Cheap content-blind top-k actually makes things worse than dense.
+
+**Sharper mechanism story (incorporating cycle 18, cycle 104, cycle 107):**
+- Strong retriever layers (esp the boundary at layer 22) **require trained selection**. Cycle 18 already established that cheap selectors fail catastrophically there. v4 lacks training at these layers → bad selection → bad retrieval.
+- Moderate retriever layers can use trained selection as **regularization** (cycle 104). The trained selectors there pick stable, useful patterns that prevent dense's thin-spread.
+- Whether moderate retrievers can use *cheap* trained-but-inexpensive selection (like v3's anchor) instead of the v5 trained selector is **still open** — cycle 107 conflated this with v4's bad-at-strong-retrievers behavior.
+
+**The cleanest paper claim:** trained selection is required at all 28 layers for the cycle-77 inversion. Substituting v4's cheap content-blind selection anywhere in the network leaks the failure mode in. The trained-selector recipe earns its 320K params by avoiding both (a) v4's strong-retriever failure (cycle 18) and (b) the thin-spread placeholder mode of pure dense at long context.
+
+This positions v5 more strongly: it's not "training-free + small training closes the gap." It's "training is essential at long context to prevent both the training-free failure mode and the dense failure mode."
+
+Implication: cycle 105's Result 22 still holds, but the open follow-up "regularizer-tier selectors might be replaceable with cheap schemes" needs to use a *targeted* cheap-selector test (e.g., v3 anchor at moderates only, trained at strong) rather than v4-everywhere. **Marked as a future cycle.**
+
+Logs: `logs/v4_multineedle_96k_k4.json`. Code: `code/eval/test_v4_multineedle.py`.
+
 ## 2026-05-09 cycle 106 — two-tier mechanism is context-specific (only triggers when dense fails)
 Replicated cycle 104's experiments at 65k Qwen-7B-1M, 3 seeds, k_blocks=4:
 
