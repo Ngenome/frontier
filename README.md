@@ -4,24 +4,27 @@ Started 2026-05-06. Two things live here:
 
 ## 1. Research: Layer-Selective Sparse Attention
 
-Training-free sparse-attention retrofit on long-context-trained models. Headline findings on Qwen2.5-7B-Instruct-1M:
-- **100% layer coverage at decode** preserves single-needle accuracy at 128k when each layer uses a selector matched to its role.
-- **Layer 22 is the sharp boundary**: cheap selectors (anchor / lsh / mean) fail at-or-before, all selectors work after.
-- **Kernel: 32.7× single-layer speedup at 128k** via directly-constructed `BlockMask` + `torch.compile(flex_attention)`.
-- **End-to-end: 1.70× wall-clock speedup at 65k** with full single-needle accuracy preserved.
-- Multi-needle reveals selection-quality cost; eval is also brittle at this length.
+Sparse-attention retrofit on long-context-trained models with tiny per-layer trained selectors. Headline findings on Qwen2.5-7B-Instruct-1M:
 
-- [`papers/05-late-layer-sparse.md`](papers/05-late-layer-sparse.md) — primary writeup (clean draft)
-- [`papers/00-recommendation.md`](papers/00-recommendation.md) — original direction memo
-- [`papers/04-status-and-options.md`](papers/04-status-and-options.md) — earlier pivot decision memo
-- [`papers/{nsa,jamba,longlora,yarn,mambainllama}.md`](papers/) — lit review notes
-- [`code/eval/sparse_attn_patch.py`](code/eval/sparse_attn_patch.py) — block-mean (v0/v1)
-- [`code/eval/sparse_attn_patch_v2.py`](code/eval/sparse_attn_patch_v2.py) — block-MAX control
-- [`code/eval/sparse_attn_patch_v3.py`](code/eval/sparse_attn_patch_v3.py) — anchor / lsh / lowrank
-- [`code/eval/sparse_attn_patch_v4.py`](code/eval/sparse_attn_patch_v4.py) — FlexAttention sparse prefill
+- **Layer 22 is the sharp architectural boundary** — cheap content-blind selectors fail at-or-before, all selectors work after. Boundary persists in non-1M Qwen-7B; visible in trained selector parameter norms (layer 22 is +44% above neighbors).
+- **Trained selectors at all 28 layers** (~320K total params, 0.005% of base model) → **1.000 char_avg multi-needle** at 65k Qwen-7B-1M with **1.58× speedup**, 1.80× at 96k.
+- **Sparse beats dense at long context (96k, 128k).** Dense Qwen falls into placeholder-hallucination on some seeds (`"password #1: 1234-XXXX, password #2: 5678-XXXX, ..."`) — sparse + trained selectors does not. The inversion holds at 96k (patched 0.93 vs dense 0.81 char_avg) and 128k (patched 1.00 vs dense 0.96).
+- **Sparsity frontier:** `k_blocks=4` (~0.5% of context) is the operating point — same accuracy as larger k, same or better speedup. `block_size=128` is the FlexAttention floor and dominates 256 empirically.
+- **Kernel: 32.7× single-layer attention speedup at 128k** via directly-constructed `BlockMask` + `torch.compile(flex_attention)`.
+- **Cross-arch transfer:** same recipe works on Mistral-7B-Instruct-v0.3 at 32k (1.16× speedup, 0.885 char_avg). Architectural boundary cross-validates — Mistral's safe zone is 12 layers vs Qwen's 5.
+
+- [`STATUS.md`](STATUS.md) — one-page summary that's kept up-to-date for surfacing
+- [`papers/05-late-layer-sparse.md`](papers/05-late-layer-sparse.md) — primary writeup (19 numbered results, current through cycle 87)
+- [`papers/06-related-work.md`](papers/06-related-work.md) — lit-scan with overlaps and contradictions
+- [`code/eval/sparse_attn_patch_v5.py`](code/eval/sparse_attn_patch_v5.py) — **production patch with trained selectors** (Qwen + Mistral)
+- [`code/eval/sparse_attn_patch_v{0..4}.py`](code/eval/) — earlier patches (block-mean / block-MAX / anchor-lsh-lowrank / FlexAttention training-free)
+- [`code/eval/test_v5_smoke.py`](code/eval/test_v5_smoke.py), [`test_v5_multineedle.py`](code/eval/test_v5_multineedle.py), [`test_v5_mistral.py`](code/eval/test_v5_mistral.py) — eval harnesses
+- [`code/eval/bench_v5.py`](code/eval/bench_v5.py) — load-once warmup-aware speedup benchmark
+- [`code/eval/regrade.py`](code/eval/regrade.py) — re-score JSON logs with strict / lenient / char_avg
+- [`code/eval/analyze_selectors.py`](code/eval/analyze_selectors.py) — no-GPU parameter-statistics analysis
+- [`code/eval/needle.py`](code/eval/needle.py), [`multineedle.py`](code/eval/multineedle.py) — base eval harnesses
 - [`code/eval/flex_bench.py`](code/eval/flex_bench.py) — single-layer kernel benchmark
-- [`code/eval/needle.py`](code/eval/needle.py), [`multineedle.py`](code/eval/multineedle.py) — eval harnesses
-- [`logs/sparse_*.json`](logs/) — raw per-trial results
+- [`logs/v5_*.json`](logs/), [`logs/bench_v5_*.json`](logs/), [`logs/sparse_*.json`](logs/) — raw per-trial results
 - [`state/LOG.md`](state/LOG.md) — cycle-by-cycle research log (TL;DR at top)
 
 ## 2. MemoryTier — Drop-in Agent Memory
@@ -66,11 +69,11 @@ python code/memory/examples/qwen_agent_demo.py
 
 ## Status
 
-~40 autonomous cycles, ~3.4 GPU-hours used. Cron schedule: `7,24,41,58 * * * *` (durable, persisted).
+~88 autonomous cycles, ~6.5 GPU-hours used. Cron schedule: `4,15,26,37,48,59 * * * *` (every 11 minutes, durable, persisted, off the :00 / :30 marks).
 
 Halt me at any time:
 ```
 touch state/STOP
 ```
 
-See [`state/SESSION.md`](state/SESSION.md) for current focus and [`state/LOG.md`](state/LOG.md) for full history.
+See [`STATUS.md`](STATUS.md) for current focus and [`state/LOG.md`](state/LOG.md) for full history.
