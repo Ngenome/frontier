@@ -1,19 +1,25 @@
 # Status — when you wake up
 
-Date: 2026-05-09 (overnight cycles 75–93), ~93 autonomous cycles, ~7 GPU-hours used out of 100 cap.
+Date: 2026-05-09 morning (overnight cycles 75–98), ~98 autonomous cycles, ~7.5 GPU-hours used out of 100 cap.
 
-## TL;DR — the major novel result
+## TL;DR — the major novel results
 
-**Per-layer trained selectors (28 × ~11K params = ~320K total, trained on 80 examples) deliver full multi-needle quality at 0.5% sparsity with 1.6–1.8× end-to-end speedup, and OUTPERFORM dense attention at 96k:**
+**(1) Trained selectors (28 × ~11K params = ~320K total, trained on 80 examples) preserve multi-needle quality at 0.5% sparsity, with prefill 2.12× faster than dense and end-to-end 1.6–1.8× faster:**
 
-| Config @ Qwen-7B-1M (5 seeds × 4 needles) | char_avg | strict | Speedup vs dense |
+| Config @ Qwen-7B-1M (5 seeds × 4 needles) | char_avg | strict | E2E speedup |
 |---|---|---|---|
 | Dense baseline @ 65k | 0.958 | 0.917 | 1.00× |
 | **Trained selectors @ 65k, k_blocks=4** | **1.000** | **1.000** | **1.58×** |
 | Dense baseline @ 96k | 0.806 | 0.650 | 1.00× |
 | **Trained selectors @ 96k, k_blocks=4** | **0.975** | 0.900 | **1.80×** |
+| Dense baseline @ 128k (3 seeds, separate procs) | 0.958 | 0.917 | 1.00× |
+| **Trained selectors @ 128k, k_blocks=4** | **1.000** | **1.000** | (not measured) |
 
-The 96k row is a real inversion: at long context, dense Qwen-7B-1M falls into placeholder hallucination ("password #1: 1234-XXXX, password #2: 5678-XXXX, …") on some seeds; trained selectors never do. Sparse attention regularizes the model's focus.
+**(2) Sparse beats dense at long context.** At 96k and 128k, dense Qwen-7B-1M falls into placeholder hallucination ("password #1: 1234-XXXX, ...") on some seeds; trained selectors never do.
+
+**(3) Mechanism: bidirectional architectural inhomogeneity.** Per-layer recall@4 instrumentation + skip-layer ablation reveal that 22 of 28 trained selectors are load-bearing (layers ~4-22, especially the layer-22 boundary at recall 1.00 across all configs). Late layers (23-27) tolerate any selector (Result 1, original finding); early layers (0, 1, 3) don't need any specific trained selector (Results 20-21, new). The trained selectors earn their parameters in the middle band.
+
+**(4) Generalization limit:** safe extrapolation up to ~5× training context length before deep-needle recall collapses. Selectors trained at 16k generalize cleanly to 65-96k; cliff at depth 0.77 in 96k (4.7× extrapolation).
 
 ## How to use this
 
@@ -33,7 +39,7 @@ originals = patch_all_v5(model, selectors, block_size=128, k_blocks=4)
 restore(model, originals)  # back to dense
 ```
 
-## What changed this week (cycles 75–93, all overnight)
+## What changed this week (cycles 75–98, all overnight)
 
 **Recovery & reproduction (75-78):**
 - **Recovered from instance OS hang** (cycle 75): `/tmp` scripts wiped, but selector tensors and 37 GB of training data survived. Loader durably reconstructed at `code/eval/sparse_attn_patch_v5.py`.
@@ -54,11 +60,14 @@ restore(model, originals)  # back to dense
 - **block_size ablation** (cycle 87): 128 dominates 256 on both axes (1.000 vs 0.975 char_avg, 1.92× vs 1.75× speedup). 64 isn't viable — FlexAttention floor. Production confirmed.
 - **README updated** (cycle 88) to match STATUS.md and paper.
 
-**Analysis & mechanism (89-93):**
+**Analysis & mechanism (89-98):**
 - **Prefill/decode breakdown** (cycle 89): the 1.80× e2e speedup is fully prefill-driven (2.12× prefill, 0.74× decode). Decode wrapper has Python overhead.
 - **Decode fast-path attempted, NEGATIVE result** (cycle 90): the overhead is in transformers' dispatch chain, not patched_forward's prefix work. Deployment fix is application-side (install patch only for prefill, restore before generate).
-- **Selector recall@k instrumentation** (cycle 91): trained selectors put 71% of needle blocks in top-4 at 96k. Layer 22 has recall 1.00 (perfect). Layer 15 has recall 0.00 — picks only end-of-context (candidate mechanism for placeholder hallucination).
-- **Multi-seed + 32k-trained comparison** (cycles 92-93): with 3 seeds, **65k recall 0.732 > 96k recall 0.676**. Cliff at depth 0.77 in 96k (42% recall vs 73-80% at shallower depths). Mechanism: 65k depth 0.77 = 3.1× training distance, 96k depth 0.77 = 4.7×. Concrete generalization claim: **safe up to ~5× training context length**. 32k-trained selectors don't fix the cliff — bottleneck is data diversity, not training context.
+- **Selector recall@k instrumentation** (cycle 91): trained selectors put 71% of needle blocks in top-4 at 96k. Layer 22 has recall 1.00 (perfect).
+- **Multi-seed recall + 32k-trained comparison** (cycles 92-93): with 3 seeds, **65k recall 0.732 > 96k recall 0.676**. Cliff at depth 0.77 in 96k (42% recall vs 73-80% at shallower depths). Mechanism: 96k depth 0.77 = 4.7× training distance. **Safe extrapolation up to ~5× training context length** before deep-needle recall collapses. 32k-trained selectors don't fix the cliff — bottleneck is data diversity, not training context length.
+- **Per-layer recall corrected and aggregated** (cycle 95): cycle 91's "layer 15 picks end-of-context" was a single-seed artifact. Cleaner finding: **layer 1 has recall 0.000 across ALL 6 configs** — picks the same fixed block range regardless of needles. Position-fixed selector, not content-based.
+- **Skip-layer ablation: 22 of 28 selectors load-bearing** (cycles 96-97): drop 6 weak-retriever layers (0, 1, 3, 15, 19, 24) → quality preserved at 1.000 char_avg at 96k (slight 0.04 drop at 65k). Quality breaks when crossing into moderate retrievers. Bidirectional architectural inhomogeneity: late layers tolerate any selector AND early layers don't need any specific one.
+- **Paper Result 21 added** (cycle 98): mechanism story now convergent across Result 18 (parameter statistics), Result 20 (recall@4), Result 21 (skip ablation). Trained selectors do real work in layers 4-22 (especially the layer-22 boundary).
 
 ## Architecture story across the project
 
