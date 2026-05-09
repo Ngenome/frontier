@@ -2,6 +2,31 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 109 — strong retrievers are interchangeable; moderates are not
+Companion to cycle 108. Same permutation test, but applied to STRONG retriever selectors instead.
+
+3 seeds at 96k, k=4. Random permutation σ of the 9 strong-retriever layers (each layer's selector replaced by another strong layer's selector). Moderates and weak: original config (moderates kept original, weak dense).
+
+| Config | strict | char_avg | Δ char_avg vs original |
+|---|---|---|---|
+| A. Original (all 28 trained at original layers) | 0.833 | 0.906 | — |
+| B. **Permuted STRONG selectors** | 0.750 | **0.833** | **−0.073** |
+| C. Strong only (moderates dense) | 0.833 | 0.927 | +0.021 |
+
+**Strong retriever selectors are ~interchangeable** — quality drops only 0.073 char_avg under permutation. Compare cycle 108's moderate-permutation drop of 0.42.
+
+The strict score (0.75) is lower than char_avg (0.833) suggests because permuted strong induces a *placeholder-then-recovery* pattern: outputs like `'1234-5678, password #2: CJU4-KHVM, password #3: 5DHQ-D3DQ, password #4: WK3D-EGZD, password #5: Important note 2: PCF5-4...'`. Substring matching catches all 4 passwords appearing somewhere later, but char_avg correctly penalizes the structural mangling of password #1.
+
+**Two-tier interchangeability finding:**
+- **Strong retrievers (~9 layers): ~interchangeable.** Permutation drops quality by 0.07 char_avg. They're all doing the same job (find needles in their layer's K representation), and the job translates roughly across layers in the strong-retriever band.
+- **Moderate retrievers (~13 layers): NOT interchangeable.** Permutation drops quality by 0.42 char_avg. Each moderate selector learned a layer-specific block-selection pattern that doesn't translate.
+
+This is a clean dichotomy and supports the cycle 105/108 framing of moderates as "aligned regularization" — their specific alignment to the layer's representation matters. Strong retrievers' alignment matters less because they're all aligned to "needle blocks" which are the same blocks regardless of layer.
+
+**Implication for understanding the trained-selector recipe:** the 320K trained parameters do two qualitatively different jobs. ~100K (9 strong × 11K) pick needle blocks; this is a relatively transferable function. ~140K (13 moderates × 11K) pick layer-specific block patterns; this is a layer-bound function that probably encodes per-layer feature distributions. The remaining ~70K (6 weak × 11K) are unused / non-load-bearing per cycle 96-97.
+
+Logs: `logs/permute_strong_96k.json`. Code: `code/eval/test_permute_moderates.py` (now supports `--permute-tier {moderate,strong}`).
+
 ## 2026-05-09 cycle 108 — moderate selectors are LAYER-SPECIFIC, not interchangeable
 Permutation test for the cycle 105/107 open question: are moderate-retriever selectors interchangeable?
 

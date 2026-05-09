@@ -48,6 +48,9 @@ def main():
     p.add_argument('--k-blocks', type=int, default=4)
     p.add_argument('--max-new', type=int, default=160)
     p.add_argument('--permute-seed', type=int, default=42)
+    p.add_argument('--permute-tier', default='moderate',
+                   choices=['moderate', 'strong'],
+                   help='which tier to permute selectors among')
     p.add_argument('--out', default=None)
     args = p.parse_args()
 
@@ -61,15 +64,16 @@ def main():
     sels_full = load_selectors('data/selector/all_layer_selectors_16k.pt',
                                 device='cuda', dtype=torch.bfloat16, nonlinearity='gelu')
 
-    # Build permuted selector dict for moderate layers
+    # Build permuted selector dict for the chosen tier
+    tier_layers = sorted(MODERATE if args.permute_tier == 'moderate' else STRONG)
     rng = random.Random(args.permute_seed)
-    moderate_list = sorted(MODERATE)
-    permuted_targets = moderate_list[:]
+    permuted_targets = tier_layers[:]
     rng.shuffle(permuted_targets)
-    while any(a == b for a, b in zip(moderate_list, permuted_targets)):
+    while any(a == b for a, b in zip(tier_layers, permuted_targets)):
         rng.shuffle(permuted_targets)
-    perm_map = dict(zip(moderate_list, permuted_targets))
-    print(f'Permutation (moderate layer -> selector trained at layer):')
+    perm_map = dict(zip(tier_layers, permuted_targets))
+    print(f'Permutation tier: {args.permute_tier}')
+    print(f'Permutation ({args.permute_tier} layer -> selector trained at layer):')
     for src, dst in perm_map.items():
         print(f'  layer {src} <- selector from layer {dst}')
 
@@ -100,17 +104,19 @@ def main():
         'A. Original (all 28 trained at original layers)',
         lambda: dict(sels_full))
 
-    # Configuration B: permuted moderates only
+    # Configuration B: permuted selectors at the chosen tier
     def build_permuted():
         out = {}
-        for li in STRONG:
-            out[li] = sels_full[li]
-        for li in MODERATE:
+        # All non-tier layers get their original selector
+        for li in (STRONG | MODERATE):
+            if li not in tier_layers:
+                out[li] = sels_full[li]
+        # Tier layers: permuted
+        for li in tier_layers:
             out[li] = sels_full[perm_map[li]]
-        # weak layers: skipped (cycle 96 showed dropping them is fine)
         return out
     rows_perm, b_perm, p_perm = run_config(
-        'B. Permuted moderate selectors (strong: original, weak: dense)',
+        f'B. Permuted {args.permute_tier} selectors (others: original; weak: dense)',
         build_permuted)
 
     # Configuration C: trained at strong only (cycle 104 baseline for comparison)
