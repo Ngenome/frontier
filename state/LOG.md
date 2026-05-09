@@ -2,6 +2,21 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 87 — block_size ablation: 128 is dominant
+Sweep block_size at 96k Qwen-7B-1M, 5 seeds, k_blocks=4, gelu nonlinearity. (Logs: `logs/v5_96k_bs{128,256}.json`.)
+
+| block_size | n_blocks at 96k | base char_avg | patched char_avg | patched speedup |
+|---|---|---|---|---|
+| 64 | 1536 | — | — | — (FlexAttention error: `BLOCK_SIZE must be divisible by BLOCK_M and BLOCK_N`; 128 is the kernel's tile-size floor) |
+| **128** | **768** | **0.944** | **1.000** | **1.92×** |
+| 256 | 384 | 0.906 | 0.975 | 1.75× |
+
+**bs=128 is dominant on both axes.** Coarser blocks (256) hurt selection precision (0.975 vs 1.000 patched char_avg) AND kernel performance (1.75× vs 1.92× speedup) — a 256-token block has more filler mixed with each needle, and the BlockMask metadata isn't smaller than at bs=128 in a way that compensates.
+
+bs=64 is unattainable on this kernel — FlexAttention's compiled Triton tiles (BLOCK_M, BLOCK_N) require BLOCK_SIZE ≥ 128. To go finer would need a different kernel framework or custom Triton.
+
+The cycle-86 paper Result 17 / 18 / etc all assumed bs=128. Confirmed now empirically as the right choice rather than just the default.
+
 ## 2026-05-09 cycle 85 — selector weight analysis: layer-22 boundary visible in trained params
 Wrote `code/eval/analyze_selectors.py`: computes per-layer Frobenius norms, q_proj / token_to_summary singular structure, attn_score directionality, cross-layer cosine.
 
