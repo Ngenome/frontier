@@ -2,6 +2,47 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 95 — corrected per-layer recall picture; layer 1 never retrieves
+Aggregated cycle 91-93 recall data across 6 configs (3 seeds × 2 contexts {65k, 96k}). Computed mean / min / max recall@4 per layer. Cleans up the cycle 91 narrative.
+
+**Strongest content retrievers (mean recall ≥ 0.85):**
+| Layer | Mean recall | Min | Max | Note |
+|---|---|---|---|---|
+| 27 | **1.000** | 1.00 | 1.00 | last layer, perfect across all 6 configs |
+| 22 | **0.958** | 0.75 | 1.00 | architectural boundary, near-perfect |
+| 14 | 0.958 | 0.75 | 1.00 | |
+| 9 | 0.917 | 0.75 | 1.00 | |
+| 25 | 0.917 | 0.75 | 1.00 | |
+| 4, 5, 13 | 0.875 | 0.75 | 1.00 | |
+| 7, 21 | 0.833 | 0.75 | 1.00 | |
+
+The cycle 91 "layer 22 is special" claim **holds across all 6 configs**. Cycle 27 is also a strong retriever — last layer makes sense: final check before output emits.
+
+**Weak retrievers (min recall ≤ 0.25):**
+| Layer | Mean | Min | Picks |
+|---|---|---|---|
+| 0 | 0.250 | 0.00 | varied; cycle 85's input-filter role explains |
+| **1** | **0.000** | 0.00 | always the same fixed middle blocks (427-505 @ 96k) |
+| 3 | 0.292 | 0.00 | |
+| 15 | 0.500 | 0.00 | varied; cycle 91's "end-of-context" was 1-of-6 |
+| 19 | 0.500 | 0.25 | |
+| 24 | 0.417 | 0.00 | |
+
+**Layer 1 is the cleaner finding.** Across all 6 configs (3 seeds × 2 contexts), recall@4 is exactly **0.000** — it has never put a needle in its top-4. And the blocks it picks are tightly clustered:
+- 96k seed 0: {491, 427, 505, 468}
+- 96k seed 1: {505, 483, 495, 477}
+- 96k seed 2: {505, 427, 477, 496}
+
+Block 505 appears in 3/3 96k seeds; block 477 in 2/3; block 427 in 2/3. **Layer 1's selector is position-fixed, not content-based.** It picks the same kv-block range regardless of where needles are.
+
+Cycle 85's analysis context: layer 1 has the 2nd-highest `token_proj` Frobenius norm (12.73, just below layer 0's 9.62) and the 2nd-highest `attn_score` norm (1.78). It's doing significant compute, but not retrieval. Plausible roles: attention-sink-like aggregation, learned positional bias for some downstream feature, or a layer that the residual stream can route around.
+
+**Correction to cycle 91:** the "layer 15 picks only end-of-context blocks" framing was an overgeneralization from a single seed. Across 6 configs, layer 15 has mean recall 0.50 with min 0.00 — sometimes weak, but not consistently end-of-context. Layer 1 is the clean "consistently doesn't retrieve" finding; layer 15 is just noisy.
+
+**Open follow-up:** could layer 1's selector be replaced with a fixed-position pattern (e.g., always-attended specific kv-block range) at zero quality cost? Would save 11K training params per layer × 28 layers if the position-fixed pattern were universal — but layer 1 may be uniquely position-fixed; need to test on each "weak retriever" individually.
+
+Aggregation logs: re-derived from `logs/selector_recall_*_seed{0,1,2}*.json`.
+
 ## 2026-05-09 cycle 93 — multi-seed recall: depth-0.77 cliff at 96k confirmed
 Cycle 92 noted single-seed surprises (65k recall not > 96k). Ran two more seeds at each context to get a real comparison.
 
