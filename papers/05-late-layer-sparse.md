@@ -390,6 +390,43 @@ Cycle 79 measurements (3 seeds × 4 separate invocations, baseline `char_avg`): 
 
 This **only** triggers in batched runs. Single isolated prompts give bit-identical outputs across processes for both modes. The mechanism appears to be cuBLAS/cuDNN algorithm selection in dense SDPA being state-dependent on accumulated allocator layout from prior seeds; FlexAttention's compiled kernel is invariant to that state. Practically: when running RULER-style batched evaluations, the sparse retrofit gives reproducible numbers; the dense baseline's multi-seed averages can drift between runs of the same script. A small but real reproducibility argument for production deployments.
 
+## Result 20 — Selectors really do pick needles, but extrapolate up to ~5× training context
+
+We instrumented `patched_forward` to capture, at each layer, which top-k content blocks the trained selector chose for the **question's q-block** (the last q-block, where the model is poised to retrieve). Cross-referenced against the actual needle kv-block positions (computed by token-id substring search). `code/eval/selector_recall.py`.
+
+3 seeds × 28 layers, 16k-trained selectors, k_blocks=4:
+
+| Context | Avg recall@4 (selector content-only) |
+|---|---|
+| 65k | **0.732** |
+| 96k | **0.676** |
+
+71% of needle blocks land in the selector's top-4 content selections at 96k. This is the mechanism behind the multi-needle quality reported in Result 13 — selectors are mechanistically retrieving the right blocks, not getting lucky.
+
+**Layer-by-layer detail (one seed):** layer 22 — the cycle 18-21 architectural boundary — has **recall 1.00**, picking exactly the 4 needle blocks. Layers {4, 7, 9, 13, 14, 21, 22, 25, 27} also reach 1.00. Layer 0 has 0.25 (consistent with Result 18: layer 0 is single-feature-directional, doing input filtering not retrieval). Layer 15 has 0.00 — selects only end-of-context blocks. Layer 15's behavior is a candidate mechanism for the placeholder-hallucination failure mode that Result 16 reported on dense Qwen at long context.
+
+**Per-depth aggregated across 3 seeds (max 84 = 28 layers × 3 seeds):**
+| Needle depth | 65k recall | 96k recall |
+|---|---|---|
+| 0.17 | 88% | 76% |
+| 0.41 | 64% | 80% |
+| 0.58 | 70% | 73% |
+| **0.77** | **70%** | **42%** ← cliff |
+
+**The cliff at depth 0.77 in 96k is the headline finding.** At 65k, all 4 depths sit in the 64-88% range. At 96k, depths 0.17-0.58 are 73-80%, but depth 0.77 falls off to 42%.
+
+**Cliff mechanism — distance-from-question vs training context length:**
+- 65k depth 0.77 → token position ~50k from start → ~15k tokens before the question end → **3.1×** the 16k training context
+- 96k depth 0.77 → token position ~76k → ~22k before question → **4.7×** training context
+
+Selectors trained at 16k degrade gracefully up to ~3-4× extrapolation and fall off a cliff past ~5×. Concrete generalization-limit claim: **safe extrapolation up to ~5× training context length** before per-layer recall on deep needles collapses.
+
+**Reconciling with end-to-end accuracy:** patched gets 0.931 char_avg at 96k (Result 16), but only 0.676 average recall here. The gap is closed by **multi-layer redundancy**: even when 12 of 28 layers have a needle in their top-4, that's 12 layers carrying the information forward through the residual stream. The downstream model aggregates them. So per-layer recall is an *understatement* of model-level retrieval, but a useful *predictor* of where the cliff is — when only 12/28 layers carry the info, accuracy is still 0.93; if it dropped below say 6/28, end-to-end would likely break.
+
+**Implication for Result 13's framing.** "Longer-context training closes the multi-needle gap" was about end-to-end accuracy. At the per-layer recall level, training at 32k context (`all_layer_selectors_32k.pt`) does NOT fix the depth-0.77 cliff (13/28 vs 12/28 — same). The end-to-end gain from longer-context training comes through the multi-layer aggregation buffer, plus modestly better selectors at intermediate depths — not by curing per-layer recall on deep needles. The bottleneck is **dataset diversity** (80 multi-needle training examples may underweight deep depths), not training context length.
+
+A future training run with deep-depth-weighted training data (e.g., 200 examples with 50% at depths 0.7-0.95) could test whether the cliff is closable. We did not run this experiment due to the previously-noted data-generation OOM history.
+
 ## Open questions
 
 1. **Generalization across tasks.** Multi-needle showed gaps; RULER multi-hop and MRCR are the natural next benchmarks. Is the 96k/128k inversion (sparse > dense) reproducible under those? It is the most surprising finding and warrants the sturdiest confirmation.

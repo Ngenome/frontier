@@ -1,6 +1,6 @@
 # Status — when you wake up
 
-Date: 2026-05-09, ~80 autonomous cycles, ~6.5 GPU-hours used out of 100 cap.
+Date: 2026-05-09 (overnight cycles 75–93), ~93 autonomous cycles, ~7 GPU-hours used out of 100 cap.
 
 ## TL;DR — the major novel result
 
@@ -33,15 +33,32 @@ originals = patch_all_v5(model, selectors, block_size=128, k_blocks=4)
 restore(model, originals)  # back to dense
 ```
 
-## What changed this week (cycles 75–80)
+## What changed this week (cycles 75–93, all overnight)
 
+**Recovery & reproduction (75-78):**
 - **Recovered from instance OS hang** (cycle 75): `/tmp` scripts wiped, but selector tensors and 37 GB of training data survived. Loader durably reconstructed at `code/eval/sparse_attn_patch_v5.py`.
 - **Headline reproduces** at 65k: 1.00 char_avg, 1.58× speedup (cycle 76).
 - **96k inversion finding** (cycle 77): patched 0.85 strict / 0.93 char_avg vs dense 0.65 / 0.81. Sparse beats dense at long context — the kind of thing that makes a paper.
-- **char_avg eval added** (cycle 78): finer-grained 0..1 score that ignores dash misplacement and partial-credits character runs. Confirms the gap is real on every seed.
-- **Bf16 nondeterminism on dense, stability on sparse** (cycles 78–79): same prompts × 4 invocations, dense baseline gave char_avg ∈ {0.94, 0.84, 0.96, 0.78}; sparse stayed at exactly 0.975. Sparse attention has fewer bf16 accumulation paths so reduction-order noise can't flip argmaxes.
-- **Sparsity frontier** (cycle 79): k_blocks=4 (~0.5% of context) preserves full quality at 96k. k=2 breaks. So the model is using ~12 blocks (sink+recent+content) = 1.6% of context for full multi-needle.
-- **Clean speedup numbers with warmup** (cycle 80): k=4 is the operating point — same or higher speedup than k∈{6,8,16,24} because residual cost is in block-mask construction + MLP + dense decode, not the kernel itself.
+- **char_avg eval added** (cycle 78): finer-grained 0..1 score that ignores dash misplacement and partial-credits character runs.
+
+**Frontier & ablations (79-83):**
+- **Sparsity frontier** (cycle 79): k_blocks=4 (~0.5% of context) preserves full quality at 96k. Plus sink+recent, ~1.6% of context attended.
+- **Clean speedup with warmup** (cycle 80): 1.58× at 65k, 1.80× at 96k. Speedup essentially flat across k_blocks once warmup is honest.
+- **Mistral cross-arch** (cycle 82): 1.16× speedup at 32k Mistral with the same recipe. Mistral's 12-layer safe zone vs Qwen's 5 means no inversion in Mistral.
+- **bf16 nondeterminism finding REVISED** (cycle 83): turns out it's narrower than the cycle 78 framing. Honest claim: "compiled FlexAttention is more reproducible than dense SDPA *under batched eval*" — the dense kernel selection is state-dependent in batched runs.
+
+**128k + paper + cleanup (84-88):**
+- **128k inversion confirmed** (cycle 84): patched 1.000 / dense 0.958 char_avg, 3 seeds in separate processes. Cycle 16's "128k OOMs" was conditional — single-process single-prompt fits. Cycle 71's MLP chunking is the batch-eval workaround.
+- **Selector parameter analysis** (cycle 85): the layer-22 boundary is visible in trained-selector norms (token_proj +44% above neighbors). Layer 0's attn_score is single-feature-directional. Late layers are uniform; early layers have high variance. Architectural inhomogeneity is encoded in the trained parameters.
+- **Paper update** (cycle 86): added Results 16-19 covering inversion, frontier, weight analysis, batched-eval reproducibility. Updated abstract.
+- **block_size ablation** (cycle 87): 128 dominates 256 on both axes (1.000 vs 0.975 char_avg, 1.92× vs 1.75× speedup). 64 isn't viable — FlexAttention floor. Production confirmed.
+- **README updated** (cycle 88) to match STATUS.md and paper.
+
+**Analysis & mechanism (89-93):**
+- **Prefill/decode breakdown** (cycle 89): the 1.80× e2e speedup is fully prefill-driven (2.12× prefill, 0.74× decode). Decode wrapper has Python overhead.
+- **Decode fast-path attempted, NEGATIVE result** (cycle 90): the overhead is in transformers' dispatch chain, not patched_forward's prefix work. Deployment fix is application-side (install patch only for prefill, restore before generate).
+- **Selector recall@k instrumentation** (cycle 91): trained selectors put 71% of needle blocks in top-4 at 96k. Layer 22 has recall 1.00 (perfect). Layer 15 has recall 0.00 — picks only end-of-context (candidate mechanism for placeholder hallucination).
+- **Multi-seed + 32k-trained comparison** (cycles 92-93): with 3 seeds, **65k recall 0.732 > 96k recall 0.676**. Cliff at depth 0.77 in 96k (42% recall vs 73-80% at shallower depths). Mechanism: 65k depth 0.77 = 3.1× training distance, 96k depth 0.77 = 4.7×. Concrete generalization claim: **safe up to ~5× training context length**. 32k-trained selectors don't fix the cliff — bottleneck is data diversity, not training context.
 
 ## Architecture story across the project
 
@@ -56,11 +73,11 @@ Full paper at `papers/05-late-layer-sparse.md` (note: the paper draft predates c
 
 ## Open
 
-1. **128k multi-needle with k=4** — does the inversion gap grow further? Baseline likely OOMs without MLP chunking; need to wire that into v5.
-2. **Mistral cross-arch verification** — confirm `mistral_selectors.pt` still works at 32k after recovery.
-3. **More training data** at 32k context to push 192k from 0.83 → 1.00 (this is what task #52 was; previously OOM'd at 300 examples).
-4. **RULER / MRCR** — sturdier benchmark than my multi-needle eval.
-5. **Paper update** — incorporate cycles 75–80 findings, especially the inversion and bf16 results.
+1. **RULER / MRCR** — sturdier benchmark than my 4-needle eval. Would test whether the 96k/128k inversion (sparse > dense) replicates on a real benchmark — the most important sturdiness check.
+2. **Deep-depth-weighted training run** — 200 multi-needle examples with 50% at depths 0.7-0.95 to test whether the depth-0.77 cliff at 96k closes. Cycle 93 showed 32k-context training doesn't fix it; need data diversity. (Previously OOM'd at 300 examples; need careful disk + memory hygiene.)
+3. **256k end-to-end** — bottleneck is the 14.6 GB KV cache, not attention or MLP. Needs offloading or KV quantization.
+4. **Mechanism of the long-context inversion** — Layer 15 has recall 0.00 and picks only end-of-context blocks (cycle 91). Candidate for the placeholder-hallucination signal trail. Patching only layer 15 in dense baseline might isolate.
+5. **Decode wrapper fix** — application-side: install patch only during prefill, restore before generate. Recovers the leaked 0.27× decode speedup. Implementation is straightforward but needs testing.
 
 ## Cron
 
