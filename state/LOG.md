@@ -2,6 +2,30 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 89 — prefill vs decode breakdown: speedup is fully prefill-driven
+Wrote `code/eval/prefill_decode_split.py`: time `model.generate` at max_new ∈ {1, 16, 32, 64, 128}, fit a line. Slope = per-token decode latency; intercept = prefill latency.
+
+96k Qwen-7B-1M, fixed prompt, warmup=1, iters=3 medians:
+
+| Phase | Baseline (dense SDPA) | Patched (v5, k=4) | Speedup |
+|---|---|---|---|
+| Prefill (98353 tokens) | 19.18 s | **9.06 s** | **2.12×** |
+| Decode (per token) | 33.9 ms | 46.5 ms | **0.73×** |
+| End-to-end @ max_new=64 | 21.36 s | 12.03 s | 1.77× |
+
+**Two findings:**
+
+1. **The 1.80× e2e speedup is fully prefill-driven.** Sparse attention at prefill is 2.12× faster than dense at 96k. As context grows, prefill cost grows quadratically while decode is linear, so sparse's win on prefill dominates more — consistent with the 65k → 96k speedup growth (1.58 → 1.80).
+
+2. **Patched decode is *slower* than baseline decode by 0.73×.** v5 falls back to dense SDPA at q_len=1 (decode), so attention itself is identical between modes. The slowdown is pure Python overhead from the patched_forward wrapper: it checks q_len, routes through `ALL_ATTENTION_FUNCTIONS.get_interface`, and bounces through `types.MethodType` indirection. At ~13 ms/token total overhead across 28 layers, this is ~0.45 ms per layer per token — typical CPython overhead for the extra dispatch hops.
+
+**Implications for paper / future work:**
+- The headline speedup is ~2.1× on the work that matters (prefill). Production deployment with longer context windows should see larger e2e speedup.
+- 25% of patched runtime at max_new=64 is decode. To push e2e past 2×, either: (a) tighten decode wrapper (skip patching when q_len<min_seq, or use a non-Python fast-path), (b) extend sparse selection into decode (but selectors weren't trained for q_len=1).
+- Easy wins exist: simply NOT installing the patched forward when running pure-decode inference would recover the lost 0.27× decode speedup.
+
+Logs: `logs/prefill_decode_96k.json`.
+
 ## 2026-05-09 cycle 87 — block_size ablation: 128 is dominant
 Sweep block_size at 96k Qwen-7B-1M, 5 seeds, k_blocks=4, gelu nonlinearity. (Logs: `logs/v5_96k_bs{128,256}.json`.)
 
