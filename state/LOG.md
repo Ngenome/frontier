@@ -2,6 +2,27 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 106 — two-tier mechanism is context-specific (only triggers when dense fails)
+Replicated cycle 104's experiments at 65k Qwen-7B-1M, 3 seeds, k_blocks=4:
+
+| Configuration | Patched layers | char_avg patched | char_avg baseline | Δ |
+|---|---|---|---|---|
+| All-28 patched (Result 17) | 0–27 | 1.000 | 0.958 | +0.042 |
+| Patch ONLY strong retrievers | 9 layers | 0.969 | 0.958 | +0.011 |
+| Patch ALL EXCEPT strong | 19 layers | 1.000 | 1.000 | +0.000 |
+
+At 65k, neither configuration shows the cycle-77/104 inversion clearly: dense baseline is already at 0.958-1.000 char_avg, leaving little headroom for sparse to win.
+
+**This sharpens cycle 104's mechanism claim:** the two-tier story (regularizers vs retrievers) is **context-specific**. The "regularizers prevent thin-spread placeholder hallucination" effect activates only when there's a thin-spread placeholder hallucination to prevent. At 65k that failure mode doesn't fire; the regularizer-tier selectors are still doing their job (forcing top-k focus) but the dense baseline doesn't lose without them.
+
+The mechanism story stratified by context:
+- **Up to ~65k:** trained selectors mostly preserve quality, deliver speedup. Regularizer effect is latent.
+- **96k+:** dense baseline starts falling into placeholder mode on some seeds. Regularizers prevent this by forcing focused attention; result is the cycle-77 inversion.
+
+128k generalization not tested this cycle (OOM risk in batched-eval; cycle 84 noted single-process works fine but the skip-layer harness is multi-seed batched). Future cycle could re-implement skip-layer test as separate processes.
+
+Logs: `logs/skip_65k_strong_only.json`, `logs/skip_65k_non_strong.json`.
+
 ## 2026-05-09 cycle 104 — mechanism: the inversion is driven by MODERATE retrievers, not strong ones
 Two complementary skip-layer experiments at 96k Qwen-7B-1M, 3 seeds, k=4:
 
