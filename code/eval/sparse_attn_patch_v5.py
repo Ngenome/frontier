@@ -137,11 +137,19 @@ def _build_block_mask(scores, k_blocks, sink_blocks, recent_blocks,
     )
 
 
-def make_patched_forward_v5(layer_idx, selector: BlockSelector,
+def make_patched_forward_v5(layer_idx, selector: BlockSelector, original_forward,
                              block_size=128, k_blocks=16,
                              sink_blocks=4, recent_blocks=4, min_seq=8192):
     def patched_forward(self, hidden_states, position_embeddings, attention_mask,
                         past_key_values=None, cache_position=None, **kwargs):
+        # Fast path (cycle 90): on decode (q_len=1) or short prefill, defer to
+        # the unmodified original forward. Avoids the ~13 ms/token overhead
+        # cycle 89 measured from the patched_forward Python wrapper.
+        if hidden_states.shape[1] < min_seq:
+            return original_forward(hidden_states, position_embeddings, attention_mask,
+                                    past_key_values=past_key_values,
+                                    cache_position=cache_position, **kwargs)
+
         input_shape = hidden_states.shape[:-1]
         hidden_shape = (*input_shape, -1, self.head_dim)
         q = self.q_proj(hidden_states).view(hidden_shape).transpose(1, 2)
@@ -154,7 +162,9 @@ def make_patched_forward_v5(layer_idx, selector: BlockSelector,
             k, v = past_key_values.update(k, v, self.layer_idx, ck)
 
         q_len, full_seq = q.shape[-2], k.shape[-2]
-        if q_len < min_seq or q_len != full_seq:
+        if q_len != full_seq:
+            # Partial prefill with cache present (chunk-prefill) — block-mask
+            # requires n_q == n_kv. Fall back to dense.
             ai: Callable = ALL_ATTENTION_FUNCTIONS.get_interface(
                 self.config._attn_implementation, eager_attention_forward)
             out, w = ai(self, q, k, v, attention_mask, dropout=0.0,
@@ -206,9 +216,10 @@ def patch_all_v5(model, selectors: dict, **kwargs):
         if li not in selectors:
             continue
         a = layer.self_attn
-        originals[li] = a.forward
+        original_forward = a.forward
+        originals[li] = original_forward
         a.forward = types.MethodType(
-            make_patched_forward_v5(li, selectors[li], **kwargs), a)
+            make_patched_forward_v5(li, selectors[li], original_forward, **kwargs), a)
     return originals
 
 
@@ -218,7 +229,7 @@ def restore(model, originals):
 
 
 # --- Mistral variant (same selector arch, different attention module imports) ---
-def make_patched_forward_v5_mistral(layer_idx, selector: BlockSelector,
+def make_patched_forward_v5_mistral(layer_idx, selector: BlockSelector, original_forward,
                                      block_size=128, k_blocks=16,
                                      sink_blocks=4, recent_blocks=4, min_seq=8192):
     from transformers.models.mistral.modeling_mistral import (
@@ -229,6 +240,12 @@ def make_patched_forward_v5_mistral(layer_idx, selector: BlockSelector,
 
     def patched_forward(self, hidden_states, position_embeddings, attention_mask,
                         past_key_values=None, cache_position=None, **kwargs):
+        # Fast path (cycle 90): defer decode/short-prefill to the unmodified original.
+        if hidden_states.shape[1] < min_seq:
+            return original_forward(hidden_states, position_embeddings, attention_mask,
+                                    past_key_values=past_key_values,
+                                    cache_position=cache_position, **kwargs)
+
         input_shape = hidden_states.shape[:-1]
         hidden_shape = (*input_shape, -1, self.head_dim)
         q = self.q_proj(hidden_states).view(hidden_shape).transpose(1, 2)
@@ -241,7 +258,7 @@ def make_patched_forward_v5_mistral(layer_idx, selector: BlockSelector,
             k, v = past_key_values.update(k, v, self.layer_idx, ck)
 
         q_len, full_seq = q.shape[-2], k.shape[-2]
-        if q_len < min_seq or q_len != full_seq:
+        if q_len != full_seq:
             ai: Callable = mistral_attn_funcs.get_interface(
                 self.config._attn_implementation, mistral_eager)
             out, w = ai(self, q, k, v, attention_mask, dropout=0.0,
@@ -292,7 +309,8 @@ def patch_all_v5_mistral(model, selectors: dict, **kwargs):
         if li not in selectors:
             continue
         a = layer.self_attn
-        originals[li] = a.forward
+        original_forward = a.forward
+        originals[li] = original_forward
         a.forward = types.MethodType(
-            make_patched_forward_v5_mistral(li, selectors[li], **kwargs), a)
+            make_patched_forward_v5_mistral(li, selectors[li], original_forward, **kwargs), a)
     return originals

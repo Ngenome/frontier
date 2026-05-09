@@ -2,6 +2,32 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 90 — decode-overhead fix attempted, NEGATIVE result
+Cycle 89 hypothesis: patched decode is 0.74× because patched_forward does redundant Python work (Q/K/V projection, RoPE, cache update, conditional dispatch) before bailing to dense SDPA. Tried fast-path: at the very top of patched_forward, if `hidden_states.shape[1] < min_seq`, defer entirely to `original_forward` (the saved unwrapped pre-patch method) without doing any of the redundant work.
+
+Re-ran prefill_decode_split with the fix:
+
+| Phase | Before fix (cycle 89) | After fix (cycle 90) | Change |
+|---|---|---|---|
+| Patched prefill | 9.06 s | 8.92 s | -0.14 s |
+| Patched decode/tok | 46.5 ms | 47.4 ms | +0.9 ms |
+| Patched e2e @ 64 | 12.03 s | 11.96 s | -0.07 s |
+
+The fix does not recover the 0.27× decode-speedup gap. Decode is still 0.74× of baseline.
+
+**Diagnosis:** the overhead is not in patched_forward's prefix work. Somewhere along the model.generate dispatch chain, the act of having a non-standard `forward` attribute on the attention module incurs a per-call cost — possibly transformers' compile-aware paths (`output_capturing.wrapper`, `generic.wrapper`) detecting a custom forward and falling out of an optimized path. My fast-path-delegate-to-original still goes through this same dispatch indirection.
+
+**Implication for production:** the cleanest way to recover the lost decode speedup is to ONLY install the patch when running prefill. For the typical pattern "long-context prefill + short generation", the application code can:
+1. Call `model.forward(input_ids, use_cache=True)` once with the patch installed (sparse prefill).
+2. Call `restore(model, originals)`.
+3. Call `model.generate(...)` for decode (dense, no per-call overhead).
+
+This is an application-side fix, not a library-side one. v5 stays as is. Documented as a deployment note rather than a code change.
+
+The fast-path code change is kept (slight prefill improvement, never hurts), but the headline finding from cycle 89 stands: **prefill 2.12× speedup, decode marginally slower, end-to-end ~1.78× at max_new=64**. No clean way to push decode positive within the current `model.generate` API without trampling the kernel-dispatch internals.
+
+Logs: `logs/prefill_decode_96k_v90.json`.
+
 ## 2026-05-09 cycle 89 — prefill vs decode breakdown: speedup is fully prefill-driven
 Wrote `code/eval/prefill_decode_split.py`: time `model.generate` at max_new ∈ {1, 16, 32, 64, 128}, fit a line. Slope = per-token decode latency; intercept = prefill latency.
 
