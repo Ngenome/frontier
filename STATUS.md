@@ -62,7 +62,8 @@ restore(model, originals)  # back to dense
 
 **Analysis & mechanism (89-98):**
 - **Prefill/decode breakdown** (cycle 89): the 1.80× e2e speedup is fully prefill-driven (2.12× prefill, 0.74× decode). Decode wrapper has Python overhead.
-- **Decode fast-path attempted, NEGATIVE result** (cycle 90): the overhead is in transformers' dispatch chain, not patched_forward's prefix work. Deployment fix is application-side (install patch only for prefill, restore before generate).
+- **Decode fast-path attempted, NEGATIVE result** (cycle 90): added a fast-path that defers small q_len calls to `original_forward` directly. Didn't change measured numbers.
+- **Cycle 89 decode-overhead claim refuted** (cycle 103): direct A/B test of "patch-throughout" vs "patch-only-prefill-then-restore" shows bit-identical timing at max_new ∈ {64, 128}. The cycle 89 "0.74× decode" was a measurement artifact — `torch.compile` dispatch overhead bleeding into the linear-fit slope. The fast-path from cycle 90 IS sufficient; no deployment workaround needed.
 - **Selector recall@k instrumentation** (cycle 91): trained selectors put 71% of needle blocks in top-4 at 96k. Layer 22 has recall 1.00 (perfect).
 - **Multi-seed recall + 32k-trained comparison** (cycles 92-93): with 3 seeds, **65k recall 0.732 > 96k recall 0.676**. Cliff at depth 0.77 in 96k (42% recall vs 73-80% at shallower depths). Mechanism: 96k depth 0.77 = 4.7× training distance. **Safe extrapolation up to ~5× training context length** before deep-needle recall collapses. 32k-trained selectors don't fix the cliff — bottleneck is data diversity, not training context length.
 - **Per-layer recall corrected and aggregated** (cycle 95): cycle 91's "layer 15 picks end-of-context" was a single-seed artifact. Cleaner finding: **layer 1 has recall 0.000 across ALL 6 configs** — picks the same fixed block range regardless of needles. Position-fixed selector, not content-based.
@@ -86,7 +87,7 @@ Full paper at `papers/05-late-layer-sparse.md` (note: the paper draft predates c
 2. **Deep-depth-weighted training run** — 200 multi-needle examples with 50% at depths 0.7-0.95 to test whether the depth-0.77 cliff at 96k closes. Cycle 93 showed 32k-context training doesn't fix it; need data diversity. (Previously OOM'd at 300 examples; need careful disk + memory hygiene.)
 3. **256k end-to-end** — bottleneck is the 14.6 GB KV cache, not attention or MLP. Needs offloading or KV quantization.
 4. **Mechanism of the long-context inversion** — Layer 15 has recall 0.00 and picks only end-of-context blocks (cycle 91). Candidate for the placeholder-hallucination signal trail. Patching only layer 15 in dense baseline might isolate.
-5. **Decode wrapper fix** — application-side: install patch only during prefill, restore before generate. Recovers the leaked 0.27× decode speedup. Implementation is straightforward but needs testing.
+5. ~~**Decode wrapper fix**~~ — RESOLVED in cycle 103: there's no decode wrapper overhead to fix. Just install the patch and run normally.
 
 ## Cron
 

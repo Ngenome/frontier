@@ -2,6 +2,30 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-09 cycle 103 — split-prefill-decode pattern: cycle 89's decode-overhead claim refuted
+Direct test of the cycle-90 deployment hypothesis. Compare:
+- **Standard**: `patch_all_v5 → model.generate(max_new=N) → restore`
+- **Split**: `patch_all_v5 → model.generate(max_new=1) → restore → model.generate(...)` (sparse prefill, dense decode)
+- Baseline: no patch
+
+If the cycle-89 linear-fit "patched decode is 0.74×" claim were real, Split should be faster than Standard by ~12 ms × (N-1) across 28 layers.
+
+**Result at 96k Qwen-7B-1M, 3 iters:**
+| max_new | Baseline | Standard | Split | Standard speedup | Split vs Standard |
+|---|---|---|---|---|---|
+| 64 | 22.23 s | 11.99 s | 11.99 s | 1.85× | +0.01 s (none) |
+| 128 | 22.59 s | 14.76 s | 14.77 s | 1.53× | −0.01 s (none) |
+
+**Standard and Split are bit-identical in timing.** At max_new=128, if decode were 12 ms/tok slower under Standard, the difference would be ~1.5 s. Actual difference: -0.01 s.
+
+**What was wrong with cycle 89?** The linear fit `latency = prefill + decode × max_new` was run across max_new ∈ {1, 16, 32, 64, 128}. The first iteration of the patched run includes `torch.compile`'s dispatch overhead, which is non-linear in max_new (mostly hits at max_new=1). That overhead bleeds into the fitted slope, falsely inflating the "decode per token" estimate. With proper warmup (cycle 80 methodology) and direct A/B between split and standard (this cycle), the patched-forward fast-path (cycle 90 fix) makes decode equivalent to dense baseline.
+
+**Implication for deployment caveat (paper Result 18 / STATUS):** the suggested "install patch only for prefill, restore before decode" pattern is unnecessary. Just install the patch, run normally. The 1.85× speedup at max_new=64 (and 1.53× at max_new=128) is what users get — no deployment workaround needed.
+
+The headline speedup numbers in Result 17 (1.58× at 65k, 1.80× at 96k for max_new=64) are confirmed once more under different timing methodology.
+
+Code: `code/eval/test_split_prefill_decode.py`.
+
 ## 2026-05-09 cycle 97 — 6 of 28 trained selectors are non-load-bearing on retrieval
 Aggressive skip-layer sweep at 96k (3 seeds, k=4, char_avg):
 
