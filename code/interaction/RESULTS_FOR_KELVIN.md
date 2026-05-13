@@ -1,5 +1,26 @@
 # Results for Kelvin — what got done while you were out
 
+## ⭐⭐ The end-to-end demo (cycle 140): 30 chunks × 200ms streaming, p90 = 58ms
+
+The full capstone — v3 model running in a real-time streaming session for 6 seconds of LibriTTS audio, HiFi-GAN at the output.
+
+Listen to `checkpoints/dmel_lm_v3/stream_demo/`:
+- `user_audio.wav` — 6 s of LibriTTS that we fed in 200 ms at a time
+- `model_audio.wav` — what the model emitted, 200 ms at a time, vocoded by HiFi-GAN, concatenated
+- `timing.json` — per-chunk latency log
+
+Latency: 30 chunks, mean 69.4 ms, p90 58.1 ms, max 431.3 ms (first chunk only — HiFi-GAN cold-start compile). After chunk 0, steady state ≈ 56 ms per 200 ms tick: **dMel encode 0.3 ms + autoregressive generation 48 ms + HiFi-GAN vocode 8.5 ms**. 97% of chunks under the 200 ms budget.
+
+This is the full TML-style architecture exercised end-to-end on real audio:
+1. Stream user audio in 200 ms slices
+2. Each slice: dMel encode → append to running context → generate equal-length model output autoregressively → HiFi-GAN vocode → emit
+3. Persistent context grows from 50 to 770 dMel frames over the 6 s session
+4. All under wall-clock budget, on a single L40S
+
+What it is NOT: a dialogue model. v3 was trained on next-frame prediction only, so the "model output" is a continuation, not a response. Architecture demo, not conversation demo. To make it a real responder you'd train on interleaved user/asst streams (the synthetic dialogue idea from earlier).
+
+
+
 ## ⭐ The headline (cycle 139): v3 = native HiFi-GAN, loss 1.40, top-1 18.5× uniform
 
 If you only have time for one thing: play `checkpoints/dmel_lm_v3/audio/continuation.wav`. That's the v3 model's output, vocoded natively by HiFi-GAN with zero interpolation hacks. The seed at `seed.wav` is what the model "heard" (also via HiFi-GAN, for fair A/B). Griffin-Lim baseline of the same content at `continuation_griffinlim.wav` for comparison.

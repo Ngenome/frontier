@@ -1,0 +1,242 @@
+[
+  {
+    "chunk": 0,
+    "ms_total": 431.3326890114695,
+    "ms_dmel_in": 0.8655050187371671,
+    "ms_generate": 299.50079799164087,
+    "ms_vocode": 129.0306209702976,
+    "ctx_len_frames": 50
+  },
+  {
+    "chunk": 1,
+    "ms_total": 59.64075500378385,
+    "ms_dmel_in": 0.5747899995185435,
+    "ms_generate": 50.01613701460883,
+    "ms_vocode": 8.964606968220323,
+    "ctx_len_frames": 74
+  },
+  {
+    "chunk": 2,
+    "ms_total": 58.048116974532604,
+    "ms_dmel_in": 0.3649769932962954,
+    "ms_generate": 49.08962000627071,
+    "ms_vocode": 8.53733002441004,
+    "ctx_len_frames": 98
+  },
+  {
+    "chunk": 3,
+    "ms_total": 57.23214300815016,
+    "ms_dmel_in": 0.35373703576624393,
+    "ms_generate": 48.42963896226138,
+    "ms_vocode": 8.39231803547591,
+    "ctx_len_frames": 122
+  },
+  {
+    "chunk": 4,
+    "ms_total": 58.1182690220885,
+    "ms_dmel_in": 0.38078700890764594,
+    "ms_generate": 49.27499301265925,
+    "ms_vocode": 8.411046990659088,
+    "ctx_len_frames": 146
+  },
+  {
+    "chunk": 5,
+    "ms_total": 56.50288995821029,
+    "ms_dmel_in": 0.36694598384201527,
+    "ms_generate": 47.68264596350491,
+    "ms_vocode": 8.400827005971223,
+    "ctx_len_frames": 170
+  },
+  {
+    "chunk": 6,
+    "ms_total": 56.3370370073244,
+    "ms_dmel_in": 0.3471969976089895,
+    "ms_generate": 47.55122301867232,
+    "ms_vocode": 8.381126972381026,
+    "ctx_len_frames": 194
+  },
+  {
+    "chunk": 7,
+    "ms_total": 56.3446480082348,
+    "ms_dmel_in": 0.36730599822476506,
+    "ms_generate": 47.54759295610711,
+    "ms_vocode": 8.378386963158846,
+    "ctx_len_frames": 218
+  },
+  {
+    "chunk": 8,
+    "ms_total": 56.251066038385034,
+    "ms_dmel_in": 0.34586602123454213,
+    "ms_generate": 47.43944201618433,
+    "ms_vocode": 8.415677992161363,
+    "ctx_len_frames": 242
+  },
+  {
+    "chunk": 9,
+    "ms_total": 56.32297700503841,
+    "ms_dmel_in": 0.378916971385479,
+    "ms_generate": 47.45725099928677,
+    "ms_vocode": 8.434196992311627,
+    "ctx_len_frames": 266
+  },
+  {
+    "chunk": 10,
+    "ms_total": 56.09836301300675,
+    "ms_dmel_in": 0.3435160033404827,
+    "ms_generate": 47.295858967117965,
+    "ms_vocode": 8.407547022216022,
+    "ctx_len_frames": 290
+  },
+  {
+    "chunk": 11,
+    "ms_total": 56.23922497034073,
+    "ms_dmel_in": 0.34851598320528865,
+    "ms_generate": 47.46774205705151,
+    "ms_vocode": 8.367076981812716,
+    "ctx_len_frames": 314
+  },
+  {
+    "chunk": 12,
+    "ms_total": 56.42368900589645,
+    "ms_dmel_in": 0.3429450443945825,
+    "ms_generate": 47.45664197253063,
+    "ms_vocode": 8.57252103742212,
+    "ctx_len_frames": 338
+  },
+  {
+    "chunk": 13,
+    "ms_total": 56.94496800424531,
+    "ms_dmel_in": 0.3486259956844151,
+    "ms_generate": 48.02008194383234,
+    "ms_vocode": 8.523728989530355,
+    "ctx_len_frames": 362
+  },
+  {
+    "chunk": 14,
+    "ms_total": 56.76417500944808,
+    "ms_dmel_in": 0.3489660448394716,
+    "ms_generate": 47.88642900530249,
+    "ms_vocode": 8.476768038235605,
+    "ctx_len_frames": 386
+  },
+  {
+    "chunk": 15,
+    "ms_total": 56.71748402528465,
+    "ms_dmel_in": 0.3503159969113767,
+    "ms_generate": 47.82600799808279,
+    "ms_vocode": 8.470378001220524,
+    "ctx_len_frames": 410
+  },
+  {
+    "chunk": 16,
+    "ms_total": 56.765884975902736,
+    "ms_dmel_in": 0.3831170033663511,
+    "ms_generate": 47.79601801419631,
+    "ms_vocode": 8.53110896423459,
+    "ctx_len_frames": 434
+  },
+  {
+    "chunk": 17,
+    "ms_total": 56.749915005639195,
+    "ms_dmel_in": 0.36662700586020947,
+    "ms_generate": 47.78282705228776,
+    "ms_vocode": 8.548890007659793,
+    "ctx_len_frames": 458
+  },
+  {
+    "chunk": 18,
+    "ms_total": 56.838185992091894,
+    "ms_dmel_in": 0.3517859731800854,
+    "ms_generate": 47.90118901291862,
+    "ms_vocode": 8.532320032827556,
+    "ctx_len_frames": 482
+  },
+  {
+    "chunk": 19,
+    "ms_total": 56.977197993546724,
+    "ms_dmel_in": 0.34958700416609645,
+    "ms_generate": 48.01622102968395,
+    "ms_vocode": 8.558959001675248,
+    "ctx_len_frames": 506
+  },
+  {
+    "chunk": 20,
+    "ms_total": 57.00173898367211,
+    "ms_dmel_in": 0.3440770087763667,
+    "ms_generate": 48.04859199794009,
+    "ms_vocode": 8.556479995604604,
+    "ctx_len_frames": 530
+  },
+  {
+    "chunk": 21,
+    "ms_total": 56.83031596709043,
+    "ms_dmel_in": 0.3501760074868798,
+    "ms_generate": 47.88088903296739,
+    "ms_vocode": 8.54393996996805,
+    "ctx_len_frames": 554
+  },
+  {
+    "chunk": 22,
+    "ms_total": 56.95327796274796,
+    "ms_dmel_in": 0.3457659622654319,
+    "ms_generate": 48.03930199705064,
+    "ms_vocode": 8.514338987879455,
+    "ctx_len_frames": 578
+  },
+  {
+    "chunk": 23,
+    "ms_total": 56.95438897237182,
+    "ms_dmel_in": 0.34945603692904115,
+    "ms_generate": 48.03700197953731,
+    "ms_vocode": 8.515338995493948,
+    "ctx_len_frames": 602
+  },
+  {
+    "chunk": 24,
+    "ms_total": 56.888407038059086,
+    "ms_dmel_in": 0.3614070010371506,
+    "ms_generate": 47.93312004767358,
+    "ms_vocode": 8.539010013919324,
+    "ctx_len_frames": 626
+  },
+  {
+    "chunk": 25,
+    "ms_total": 56.89809704199433,
+    "ms_dmel_in": 0.34486601362004876,
+    "ms_generate": 47.96640097629279,
+    "ms_vocode": 8.534918946679682,
+    "ctx_len_frames": 650
+  },
+  {
+    "chunk": 26,
+    "ms_total": 56.985818955581635,
+    "ms_dmel_in": 0.34836598206311464,
+    "ms_generate": 48.02248202031478,
+    "ms_vocode": 8.558380010072142,
+    "ctx_len_frames": 674
+  },
+  {
+    "chunk": 27,
+    "ms_total": 56.86563695780933,
+    "ms_dmel_in": 0.34865597262978554,
+    "ms_generate": 47.976811008993536,
+    "ms_vocode": 8.488129009492695,
+    "ctx_len_frames": 698
+  },
+  {
+    "chunk": 28,
+    "ms_total": 57.04421002883464,
+    "ms_dmel_in": 0.3573959693312645,
+    "ms_generate": 48.02529199514538,
+    "ms_vocode": 8.607971016317606,
+    "ctx_len_frames": 722
+  },
+  {
+    "chunk": 29,
+    "ms_total": 57.02810001093894,
+    "ms_dmel_in": 0.37394597893580794,
+    "ms_generate": 48.038872017059475,
+    "ms_vocode": 8.562340983189642,
+    "ctx_len_frames": 746
+  }
+]
