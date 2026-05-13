@@ -120,7 +120,7 @@ class StubInteractionModel(nn.Module):
     """
 
     def __init__(self, dim=256, n_layers=2, n_heads=4,
-                 vocab_size=VOCAB_SIZE, max_pos=32768,
+                 vocab_size=VOCAB_SIZE, max_pos=131072,
                  n_mel_channels=80, n_mel_bins=80):
         super().__init__()
         self.dim = dim
@@ -185,6 +185,7 @@ class StreamingSession:
     seq_len: int = 0
     tick: int = 0
 
+    @torch.no_grad()
     def push_chunk(self, audio_pcm: torch.Tensor,
                    image_patches: Optional[torch.Tensor] = None
                    ) -> MicroTurnResult:
