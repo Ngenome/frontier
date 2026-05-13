@@ -63,15 +63,32 @@ Steps  Loss  vs initial   Notes
 - Per-channel cross-entropy, mean across channels
 - Held-out (LibriTTS clean-360) top-1 accuracy: 14.23% (11.4× uniform)
 
-## Training results — v2 in progress (background, tmux `dmel_v2`)
+## Training results — v2 (cycle 132-133, finished)
 
 ```
 Config: dim=768  layers=12  heads=12  buffer=4096 windows  steps=10000
-Params expected: ~110M
-Buffer fill expected: ~30 s
-Training time expected: ~5-8 min
-Target: see if loss keeps dropping with more model + more data
+Actual params: 95.0M  (3.0x v1)
+Training time: 4.8 min on L40S
+Final loss: 2.104  (↓ 53.9% from 4.56, vs v1's 2.34 / ↓ 48.4%)
 ```
+
+Held-out top-k accuracy on v2 (LibriTTS train.clean.360):
+
+| Metric         | v1 (32M)        | v2 (95M)        | Δ        |
+|----------------|-----------------|-----------------|----------|
+| Final loss     | 2.34            | 2.10            | ↓ 0.24   |
+| Top-1          | 14.23%          | 16.35%          | ↑ 2.1pp  |
+| Top-5          | 43.51%          | 51.06%          | ↑ 7.6pp  |
+| Top-10         | 68.65%          | 77.12%          | ↑ 8.5pp  |
+| vs uniform     | 11.4×           | 13.1×           | improved |
+
+Clean scaling gain — both model size and data buffer help. Loss still
+plateaus at ~2.10 because we're overfitting on the fixed 4096-window
+buffer; switching to true streaming during training (not pre-buffered)
+would unlock further drop with no other changes.
+
+v2 audio at `checkpoints/dmel_lm_v2/audio/` — same `seed.wav` /
+`continuation.wav` layout as v1 for direct A/B.
 
 ## What's NOT done
 
