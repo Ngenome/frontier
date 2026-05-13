@@ -6,6 +6,20 @@ Started: 2026-05-13, you left at ~17:00. As of this writing: trained a tiny dMel
 
 **The architecture works.** A 31.9M-param transformer trained from scratch on streaming LibriTTS-R using dMel-tokenized audio, with zero text supervision, drops cross-entropy loss from 4.53 (worse than uniform) to 2.34 (well below uniform 4.38) in 5000 steps / 60 seconds. Held-out top-1 accuracy on real LibriTTS speech is 14.23% — **11.4× better than chance** (uniform = 1.25%).
 
+## Model output through HiFi-GAN (cycle 138)
+
+If you want to skip ahead to "what does the model actually sound like with a real vocoder?", three wavs are in `checkpoints/dmel_lm_v2/hifigan_model/`:
+
+| File | What it is |
+|---|---|
+| `seed_hifigan.wav` | 0.64 s real LibriTTS seed, vocoded by HiFi-GAN |
+| `model_hifigan.wav` | seed + 2 s model continuation, vocoded by HiFi-GAN |
+| `model_griffinlim.wav` | same content, vocoded by Griffin-Lim (our baseline path) |
+
+The seed and the continuation share the same dMel→HiFi-GAN pipeline (with frame interpolation hop=160→256), so the only difference between `seed_hifigan` and `model_hifigan` is **the model's prediction quality**. The vocoder is controlled-for.
+
+Caveat: the interpolation step is a known lossy stage — proper fix is a v3 retrain at hop=256 to match HiFi-GAN's config directly. But for a quick check, this works.
+
 ## The vocoder ceiling experiment (cycle 137)
 
 Question we answered: how much of the bad audio quality is the vocoder vs. the model?
