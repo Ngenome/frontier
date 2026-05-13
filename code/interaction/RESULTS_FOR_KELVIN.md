@@ -1,0 +1,94 @@
+# Results for Kelvin — what got done while you were out
+
+Started: 2026-05-13, you left at ~17:00. As of this writing: trained a tiny dMel-LM from scratch on LibriTTS-R, loss dropped 48% in 60 seconds of L40S time, generated continuation audio. A bigger v2 training is running in tmux session `dmel_v2`.
+
+## TL;DR
+
+**The architecture works.** A 31.9M-param transformer trained from scratch on streaming LibriTTS-R using dMel-tokenized audio, with zero text supervision, drops cross-entropy loss from 4.53 (worse than uniform) to 2.34 (well below uniform 4.38) in 5000 steps / 60 seconds. Held-out top-1 accuracy on real LibriTTS speech is 14.23% — **11.4× better than chance** (uniform = 1.25%).
+
+## What you can do right now
+
+```bash
+# 1. Hear the generated audio (the .wav files came back to your local disk)
+cd /home/kelvin/coding/ai/frontier/checkpoints/dmel_lm/audio
+# seed.wav         = 0.64s LibriTTS test-set seed
+# continuation.wav = 0.64s seed + 1.0s model-generated continuation
+# roundtrip.wav    = 4s real speech, dMel → Griffin-Lim (no model, just codec)
+# Open them in any media player.
+```
+
+Honest expectation: with Griffin-Lim as the vocoder + only 60s of training + 31.9M params, the continuation almost certainly does NOT sound intelligible. The valuable comparison is `roundtrip.wav` (real codec quality, no model error) vs `continuation.wav` (real codec + model error). If roundtrip is intelligible but continuation isn't, the model is the bottleneck; if neither is intelligible, the vocoder is the bottleneck.
+
+```bash
+# 2. Re-run any eval/generation on the GPU
+ssh gpu-l40s 'source ~/miniconda3/etc/profile.d/conda.sh && conda activate frontier && \
+  cd ~/frontier-research && \
+  python code/interaction/test_dmel_lm.py eval --n-windows 32'
+
+# 3. Generate with sampling (non-greedy) for more interesting outputs
+ssh gpu-l40s 'source ~/miniconda3/etc/profile.d/conda.sh && conda activate frontier && \
+  cd ~/frontier-research && \
+  python code/interaction/test_dmel_lm.py generate \
+    --n-seed-frames 32 --n-new-frames 200 --temperature 0.8'
+
+# 4. Check on the v2 training (bigger model in tmux)
+ssh gpu-l40s 'tmux attach -t dmel_v2'   # detach with Ctrl-b d
+ssh gpu-l40s 'tmux capture-pane -t dmel_v2 -p | tail -30'
+```
+
+## What was built (cycles 124-131)
+
+1. **Research** + verified arXiv IDs for every component (dMel 2407.15835, Lipman flow matching 2210.02747, hMLP 2203.09795, Moshi 2410.00037, Qwen-Omni 2503.20215, Qwen3-Omni 2509.17765).
+2. **`dmel.py`** — encoder-free log-mel audio tokenizer. Encoder LSD = 0.43 dB on synthetics (paper target <3 dB).
+3. **`microturn.py`** — streaming session with persistent KV cache, depth-head form. 412M params @ 240s audio = p90 31ms (6× under 200ms budget).
+4. **`qwen_stream_smoke.py`** — confirms Qwen2.5-0.5B (real backbone, 494M params) streams at p90=33ms for 120s of audio.
+5. **`data_libritts.py`** — HF streaming dataloader for LibriTTS-R + on-the-fly dMel encoding.
+6. **`train_dmel_lm.py`** — from-scratch dMel-LM trainer (next-frame prediction). The training run reported above.
+7. **`test_dmel_lm.py`** — eval (top-k accuracy), generate (continuation), roundtrip (codec sanity check).
+
+## Training results in detail (v1, cycle 131)
+
+```
+Steps  Loss  vs initial   Notes
+  100  4.18    7.7%       still above uniform 4.38
+  200  3.30   27.3%       crossed below uniform
+ 1000  2.61   42.3%
+ 2000  2.43   46.3%
+ 5000  2.34   48.4%       plateau visible — overfit on 1024 windows
+```
+
+- 31.9M params, dim=512, 8 layers, 8 heads
+- Batch 16 × 256 frames × 80 channels = 327k tokens per step
+- 28M tokens/sec training throughput
+- Per-channel cross-entropy, mean across channels
+- Held-out (LibriTTS clean-360) top-1 accuracy: 14.23% (11.4× uniform)
+
+## Training results — v2 in progress (background, tmux `dmel_v2`)
+
+```
+Config: dim=768  layers=12  heads=12  buffer=4096 windows  steps=10000
+Params expected: ~110M
+Buffer fill expected: ~30 s
+Training time expected: ~5-8 min
+Target: see if loss keeps dropping with more model + more data
+```
+
+## What's NOT done
+
+- **HiFi-GAN vocoder.** Griffin-Lim is the placeholder; intelligibility is bottlenecked here. Drop-in replacement available from HF (e.g., `nvidia/hifigan-libritts-train` or `microsoft/speecht5-hifigan`).
+- **Dialogue / multi-stream data.** No turn-taking. Synthetic dual-stream generator from PersonaChat or DailyDialog is the obvious next step.
+- **Real wired backbone (Qwen → interaction model).** Task #6 in the local list. The from-scratch path proved trainable, so the Qwen-wrapping path is now optional rather than required.
+- **Streaming I/O.** The `microturn.py` session works on synthetic chunks; no real mic in / speaker out plumbing.
+- **Text supervision.** LibriTTS has transcripts; we trained on audio only. Adding inner-monologue text loss is the next free win.
+
+## Suggested next directions (your call)
+
+1. **Vocoder upgrade.** ~1 cycle. Plug HiFi-GAN. Re-run `generate` — if audio now sounds like *anything* speech-like, we have a real demo.
+2. **Inner monologue.** ~2-3 cycles. Add text loss alongside dMel loss. Should jump intelligibility a lot at small scale.
+3. **Bigger / longer training.** v2 is running; you'll see how that lands.
+4. **Move to dialogue.** Build synthetic dual-stream data, train multi-stream model — this is closer to TML's real distinguisher.
+5. **Wrap real backbone.** Task #6. Now optional.
+
+I'd start with #1 + #2 in parallel — both quick wins, both compound. #3 is already running.
+
+— Claude (cycle 131)

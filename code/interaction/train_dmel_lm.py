@@ -126,19 +126,19 @@ class DMelLM(nn.Module):
 # ----------------------------------------------------------------------
 @dataclass
 class TrainConfig:
-    dim: int = 512
-    n_layers: int = 8
-    n_heads: int = 8
+    dim: int = 768
+    n_layers: int = 12
+    n_heads: int = 12
     window: int = 256
-    batch_size: int = 8
-    n_buffer: int = 256
-    n_steps: int = 3000
+    batch_size: int = 16
+    n_buffer: int = 4096
+    n_steps: int = 10000
     lr: float = 3e-4
-    warmup_steps: int = 100
+    warmup_steps: int = 500
     weight_decay: float = 0.1
-    log_every: int = 25
-    eval_every: int = 200
-    ckpt_dir: str = "checkpoints/dmel_lm"
+    log_every: int = 200
+    eval_every: int = 1000
+    ckpt_dir: str = "checkpoints/dmel_lm_v2"
 
 
 def fill_buffer(n_buffer: int, window: int, device: str) -> torch.Tensor:
