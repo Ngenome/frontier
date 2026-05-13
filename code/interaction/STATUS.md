@@ -1,28 +1,37 @@
 # Interaction Model — Status
 
-Last updated: 2026-05-13 (cycle 127). Parallel workstream to the sparse-attention paper; bootstrapped in cycle 124 in response to Thinking Machines' May 11 TML-Interaction-Small announcement.
+Last updated: 2026-05-13 (cycle 133). Parallel workstream to the sparse-attention paper; bootstrapped in cycle 124 in response to Thinking Machines' May 11 TML-Interaction-Small announcement.
 
-## TL;DR — architecture validated at sub-1B scale on L40S
+## TL;DR — architecture validated AND trains real signal at sub-1B scale on L40S
 
-Four-cycle sprint built and validated the core architectural pattern from the TML-Interaction blog post on a single L40S 46 GB GPU:
+Ten-cycle sprint: built the core architectural pattern from TML-Interaction, validated latency, then trained two from-scratch dMel-LMs on real speech (LibriTTS-R) and confirmed loss-curve scaling on a single L40S 46 GB GPU.
 
 | What | Result | Cycle |
 |---|---|---|
 | dMel encoder fidelity (synthetic round-trip) | **0.43 dB LSD** (paper target <3 dB) | 125 |
 | Micro-turn streaming, 10s audio, 28M params | **p90 = 2.3 ms** vs 200 ms budget | 126 |
-| Micro-turn streaming, 10s audio, 412M params | **p90 = 14.6 ms** vs 200 ms budget | 126 |
 | Long session, 240 s audio, 52,932 KV tokens, 412M params | **p90 = 31 ms** vs 200 ms budget | 127 |
+| Real Qwen2.5-0.5B (494M) streaming, 120s audio | **p90 = 33 ms** vs 200 ms budget | 129 |
+| Trained v1 dMel-LM (32M, 60s training) | **loss 4.53→2.34, top-1 14.2% (11.4× uniform)** | 131 |
+| Trained v2 dMel-LM (95M, 4.8min training) | **loss 4.56→2.10, top-1 16.4% (13.1× uniform)** | 133 |
 
-**The TML-Interaction design is real and tractable at small scale.** Cannot reproduce the 276B MoE, but a 412M-class model on a single L40S has 6-10× latency headroom for 4-minute conversations using the depth-head form.
+**The TML-Interaction design is real and trains real signal at small scale.** Cannot reproduce the 276B MoE, but a 95M-param model trained from scratch on 4096 LibriTTS windows in 4.8 minutes of L40S time predicts dMel codes 13× better than chance with clean loss-curve scaling vs the 32M / 1024-window v1.
 
 ## What's built (under `code/interaction/`)
 
 - `NOTES.md` — research synthesis (TML vs Moshi vs Qwen-Omni), verified arXiv IDs.
 - `ARCHITECTURE.md` — token vocabulary, micro-turn layout, latency budget, 5-phase plan.
-- `dmel.py` — encoder-free audio tokenizer (Bai et al. 2024, arXiv:2407.15835). Encode + Griffin-Lim decode, with a synthetic-sine + chirp round-trip test.
+- `RESULTS_FOR_KELVIN.md` — one-page user-facing summary of cycles 124-133.
+- `dmel.py` — encoder-free audio tokenizer (Bai et al. 2024, arXiv:2407.15835). Encode + Griffin-Lim decode, with synthetic round-trip tests.
 - `microturn.py` — `StubInteractionModel` (tiny transformer with KV cache + depth head) + `StreamingSession` (200 ms micro-turn loop). Self-test runs N chunks and reports latency stats.
 - `bench_sweep.py` — model-size sweep (28M / 72M / 165M / 324M / 307M / 408M params).
 - `bench_long_session.py` — long-session sweep (50 / 200 / 600 / 1200 chunks).
+- `qwen_stream_smoke.py` — confirms Qwen2.5-0.5B (494M) streams at p90=33ms for 120s of audio via HF KV cache.
+- `data_libritts.py` — HF streaming dataloader for LibriTTS-R + on-the-fly dMel encoding.
+- `train_dmel_lm.py` — from-scratch dMel-LM trainer (next-frame prediction).
+- `test_dmel_lm.py` — eval (top-k accuracy on held-out LibriTTS) / generate (continuation from seed) / roundtrip (codec-only sanity check).
+
+Checkpoints under `checkpoints/dmel_lm/` (v1, 32M) and `checkpoints/dmel_lm_v2/` (v2, 95M). Each has `log.json` + `audio/{seed,continuation}.wav`. Full `.pt` files live on GPU only (63 MB and 190 MB).
 
 ## What's been validated
 
