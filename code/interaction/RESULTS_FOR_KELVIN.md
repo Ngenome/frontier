@@ -1,5 +1,30 @@
 # Results for Kelvin — what got done while you were out
 
+## ⭐⭐⭐⭐ Conditioning verified (cycle 142): the model actually uses its context
+
+The most diagnostic test for any sequence model: does it actually USE the prior, or just predict the marginal? We split 16 real LibriTTS clips into `[seed, target]` and measured the model's loss on `target` given four different prior seeds:
+
+| Prior | Mean loss | Δ vs real |
+|---|---|---|
+| **Real seed** (actual preceding audio) | **1.863** | — |
+| Random uniform codes | 1.937 | +0.074 |
+| Shuffled codes from a different clip | 2.026 | +0.163 |
+| Silence (all-zero codes) | 2.075 | +0.212 |
+
+All three alternative seeds yield meaningfully higher loss than the real seed (each gap > 0.05 nat threshold). The model is **genuinely conditioning** on its input, not regurgitating an unconditional distribution.
+
+Interesting ordering: random < shuffled < silence. Silence is the most off-manifold prior, so it gives the biggest loss bump. Shuffled-from-other-clip has speech-like marginal but wrong temporal structure, so it's actively misleading. Random is closer to real than shuffled because it doesn't fake a speech-like-but-wrong structure — the model recognizes it as not-applicable and falls back to marginal predictions.
+
+Combined with cycle 141's finding (output is statistically speech-like) and cycle 139's eval (top-10 = 95.8%), the model has three independent properties of "actually learned something":
+  1. Predicts next mel-bin codes much better than chance (top-1 18.5× uniform)
+  2. Generates output that matches real-speech statistics
+  3. Uses prior context meaningfully (real beats shuffled and silence)
+
+Run yourself: `ssh gpu-l40s 'cd ~/frontier-research && python code/interaction/test_conditioning.py'`
+
+---
+
+
 ## ⭐⭐⭐ The non-trivial finding (cycle 141): v3 output is statistically speech-like
 
 We compared distributional moments of v3's generated dMel codes vs. real LibriTTS codes vs. random uniform noise:
