@@ -6,6 +6,27 @@ Started: 2026-05-13, you left at ~17:00. As of this writing: trained a tiny dMel
 
 **The architecture works.** A 31.9M-param transformer trained from scratch on streaming LibriTTS-R using dMel-tokenized audio, with zero text supervision, drops cross-entropy loss from 4.53 (worse than uniform) to 2.34 (well below uniform 4.38) in 5000 steps / 60 seconds. Held-out top-1 accuracy on real LibriTTS speech is 14.23% — **11.4× better than chance** (uniform = 1.25%).
 
+## The vocoder ceiling experiment (cycle 137)
+
+Question we answered: how much of the bad audio quality is the vocoder vs. the model?
+
+Three wavs in `checkpoints/dmel_lm_v2/hifigan_ceiling/`:
+
+| File | What it is |
+|---|---|
+| `original.wav` | A real 4 s LibriTTS test clip |
+| `hifigan_ceiling.wav` | That clip's mel-spec decoded by HiFi-GAN — best a vocoder can do |
+| `griffinlim_dmel.wav` | Our current path: dMel encode → log-mel → Griffin-Lim |
+
+A/B them:
+
+- **`original` vs `hifigan_ceiling`** → vocoder reconstruction quality. Should sound near-identical.
+- **`hifigan_ceiling` vs `griffinlim_dmel`** → vocoder choice gap (HiFi-GAN vs Griffin-Lim on the same content). This is the gap our current decode path is paying.
+
+If `griffinlim_dmel` sounds bad and `hifigan_ceiling` sounds clean: **the vocoder is the bottleneck**, not dMel quantization or the model. Switching the model's decode tail to HiFi-GAN (with retraining at hop=256 to match HiFi-GAN's config) would unlock real audio quality.
+
+If both reconstruction paths sound bad and only `original` sounds clean: dMel itself is dropping too much. Less likely given our cycle-125 LSD = 0.43 dB result, but possible on real speech vs synthetics.
+
 ## What you can do right now
 
 ```bash
