@@ -14,8 +14,8 @@ Sparse-attention retrofit on long-context-trained models with tiny per-layer tra
 - **Cross-arch transfer:** same recipe works on Mistral-7B-Instruct-v0.3 at 32k (1.16× speedup, 0.885 char_avg). Architectural boundary cross-validates — Mistral's safe zone is 12 layers vs Qwen's 5.
 
 - [`STATUS.md`](STATUS.md) — one-page summary that's kept up-to-date for surfacing
-- [`papers/05-late-layer-sparse.md`](papers/05-late-layer-sparse.md) — primary writeup (19 numbered results, current through cycle 87)
-- [`papers/06-related-work.md`](papers/06-related-work.md) — lit-scan with overlaps and contradictions
+- [`papers/05-late-layer-sparse.md`](papers/05-late-layer-sparse.md) — primary writeup (22 numbered results, current through cycle 120)
+- [`papers/06-related-work.md`](papers/06-related-work.md) — lit-scan with overlaps and contradictions (verified citations refreshed cycle 121)
 - [`code/eval/sparse_attn_patch_v5.py`](code/eval/sparse_attn_patch_v5.py) — **production patch with trained selectors** (Qwen + Mistral)
 - [`code/eval/sparse_attn_patch_v{0..4}.py`](code/eval/) — earlier patches (block-mean / block-MAX / anchor-lsh-lowrank / FlexAttention training-free)
 - [`code/eval/test_v5_smoke.py`](code/eval/test_v5_smoke.py), [`test_v5_multineedle.py`](code/eval/test_v5_multineedle.py), [`test_v5_mistral.py`](code/eval/test_v5_mistral.py) — eval harnesses
@@ -69,7 +69,7 @@ python code/memory/examples/qwen_agent_demo.py
 
 ## Status
 
-~88 autonomous cycles, ~6.5 GPU-hours used. Cron schedule: `4,15,26,37,48,59 * * * *` (every 11 minutes, durable, persisted, off the :00 / :30 marks).
+~122 autonomous cycles, ~8 GPU-hours used. Cron schedule: `4,15,26,37,48,59 * * * *` (every 11 minutes, durable, persisted, off the :00 / :30 marks).
 
 Halt me at any time:
 ```
