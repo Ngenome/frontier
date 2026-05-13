@@ -56,9 +56,10 @@ def dmel_codes_to_hifigan_ln_mel(codes, dmel_cfg):
     """
     normed = codes.float() / (dmel_cfg.n_bins - 1)
     log_mel_db = normed * (dmel_cfg.db_max - dmel_cfg.db_min) + dmel_cfg.db_min
-    # dB (10 log10 power) → ln(amplitude). With power=1 (already amplitude),
-    # db = 20*log10(amp). So ln(amp) = db * ln(10) / 20.
-    log_mel_ln = log_mel_db * (torch.log(torch.tensor(10.0)) / 20.0)
+    # dmel.encode computes 10*log10(mel) regardless of power. With power=1
+    # the mel is amplitude-mel, so our "dB" value = 10*log10(amp).
+    # HiFi-GAN expects ln(amp), so ln(amp) = our_db * ln(10) / 10.
+    log_mel_ln = log_mel_db * (torch.log(torch.tensor(10.0)) / 10.0)
     return log_mel_ln.transpose(0, 1).unsqueeze(0)  # [1, n_mels, T]
 
 
