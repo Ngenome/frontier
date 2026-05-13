@@ -33,6 +33,7 @@ def main():
     for ckpt_name, ckpt_path in [
         ("v9", "checkpoints/dmel_lm_v9/ckpt.pt"),
         ("v10", "checkpoints/dmel_lm_v10/ckpt.pt"),
+        ("v11", "checkpoints/dmel_lm_v11/ckpt.pt"),
     ]:
         print(f"\n[multi] === {ckpt_name} ===", flush=True)
         ck = torch.load(ckpt_path, map_location=device, weights_only=False)
