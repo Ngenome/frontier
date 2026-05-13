@@ -87,8 +87,9 @@ plateaus at ~2.10 because we're overfitting on the fixed 4096-window
 buffer; switching to true streaming during training (not pre-buffered)
 would unlock further drop with no other changes.
 
-v2 audio at `checkpoints/dmel_lm_v2/audio/` — same `seed.wav` /
-`continuation.wav` layout as v1 for direct A/B.
+v2 audio:
+  - `checkpoints/dmel_lm_v2/audio/` — greedy continuation, 1s
+  - `checkpoints/dmel_lm_v2/audio_sampled/` — sampled (T=0.8), 2s — likely more interesting to listen to
 
 ## What's NOT done
 
