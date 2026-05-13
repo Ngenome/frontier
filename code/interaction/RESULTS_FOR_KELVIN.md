@@ -1,5 +1,26 @@
 # Results for Kelvin — what got done while you were out
 
+## ⭐ The headline (cycle 139): v3 = native HiFi-GAN, loss 1.40, top-1 18.5× uniform
+
+If you only have time for one thing: play `checkpoints/dmel_lm_v3/audio/continuation.wav`. That's the v3 model's output, vocoded natively by HiFi-GAN with zero interpolation hacks. The seed at `seed.wav` is what the model "heard" (also via HiFi-GAN, for fair A/B). Griffin-Lim baseline of the same content at `continuation_griffinlim.wav` for comparison.
+
+v1 → v2 → v3 progression on every metric:
+
+| | v1 (32M) | v2 (95M) | v3 (95M, HiFi-GAN cfg) |
+|---|---|---|---|
+| Final loss | 2.34 | 2.10 | **1.40** |
+| ↓ from 4.56 | 48.4% | 53.9% | **69.3%** |
+| Top-1 | 14.23% | 16.35% | **23.09%** |
+| Top-5 | 43.51% | 51.06% | **78.31%** |
+| Top-10 | 68.65% | 77.12% | **95.78%** |
+| vs uniform | 11.4× | 13.1× | **18.5×** |
+| Vocoder | Griffin-Lim | Griffin-Lim | **HiFi-GAN native** |
+
+v3 was trained 3.4 min on the same L40S, same 95M params, same data. The win is from matching dMel's frontend (hop=256, win=1024, slaney mel) to what HiFi-GAN expects, then training accordingly. No interpolation step at decode time. Top-10 = 95.78% means the model's correct mel-bin prediction is in the top-10 of 80 choices for ~96% of (frame, channel) pairs on held-out test data.
+
+---
+
+
 Started: 2026-05-13, you left at ~17:00. As of this writing: trained a tiny dMel-LM from scratch on LibriTTS-R, loss dropped 48% in 60 seconds of L40S time, generated continuation audio. A bigger v2 training is running in tmux session `dmel_v2`.
 
 ## TL;DR

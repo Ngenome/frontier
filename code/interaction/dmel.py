@@ -48,6 +48,28 @@ class DMelConfig:
     db_max: float = 20.0
     power: float = 2.0
     center: bool = True
+    mel_scale: str = "htk"   # "htk" (default dMel) or "slaney" (HiFi-GAN)
+    norm: str = "none"        # "none" or "slaney"
+
+    @classmethod
+    def hifigan_compatible(cls) -> "DMelConfig":
+        """Config that matches SpeechBrain HiFi-GAN's expected mel spec.
+        Use this when training a dMel-LM whose outputs will be vocoded by
+        speechbrain/tts-hifigan-libritts-16kHz. The dB-scale quantization
+        still applies; only the mel-spec frontend changes.
+        """
+        return cls(
+            sample_rate=16000,
+            n_fft=1024,
+            win_length=1024,
+            hop_length=256,
+            n_mels=80,
+            f_min=0.0,
+            f_max=8000.0,
+            power=1.0,           # amplitude (HiFi-GAN), not power
+            mel_scale="slaney",
+            norm="slaney",
+        )
 
     @property
     def frames_per_second(self) -> int:
@@ -68,7 +90,7 @@ class DMel:
     def __init__(self, cfg: DMelConfig | None = None, device: str | torch.device = "cpu"):
         self.cfg = cfg or DMelConfig()
         self.device = torch.device(device)
-        self._mel_extractor = torchaudio.transforms.MelSpectrogram(
+        mel_kwargs = dict(
             sample_rate=self.cfg.sample_rate,
             n_fft=self.cfg.n_fft,
             win_length=self.cfg.win_length,
@@ -78,6 +100,12 @@ class DMel:
             n_mels=self.cfg.n_mels,
             power=self.cfg.power,
             center=self.cfg.center,
+            mel_scale=self.cfg.mel_scale,
+        )
+        if self.cfg.norm != "none":
+            mel_kwargs["norm"] = self.cfg.norm
+        self._mel_extractor = torchaudio.transforms.MelSpectrogram(
+            **mel_kwargs
         ).to(self.device)
         self._inv_mel = torchaudio.transforms.InverseMelScale(
             n_stft=self.cfg.n_fft // 2 + 1,
