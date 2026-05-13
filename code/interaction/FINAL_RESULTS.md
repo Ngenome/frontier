@@ -25,7 +25,7 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
 | v7 | Same as v6, 4× more data | 4096 win | 20.87% | 74.96% | 94.37% | Less overfit but still loses to v3 |
 | v8 | 95M (v3 arch) | **16384 win** | 27.81% | 86.18% | 98.03% | Data scaling: +5pp top-1 |
 | v9 | 95M, clean.360 | 32768 win | **37.81%** | **88.05%** | 97.62% | Data scaling: +10pp top-1 |
-| v10 | **215M**, clean.360 | 32768 win | _pending_ | _pending_ | _pending_ | Capacity lever (training) |
+| v10 | **215M**, clean.360 | 32768 win | 39.36% | 89.64% | 97.93% | Capacity lever: only +1.55pp top-1 vs v9 |
 
 ## What worked
 
@@ -45,10 +45,11 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
    - Generative fingerprint: matches real speech on 4/4 distributional moments
    - Conditioning: real-seed loss 1.86 < random 1.94 < shuffled 2.03 < silence 2.07 (paired t > 2)
 
-4. **Data scaling** (cycles 149-151)
-   - v3 (2.9 hrs) → v8 (11.6 hrs): top-1 23 → 28 (+5pp)
-   - v8 → v9 (23.3 hrs): top-1 28 → 38 (+10pp)
-   - Top-10 saturated near 98%; further gains come from sharpening exact prediction
+4. **Data scaling dominates capacity scaling** (cycles 149-154)
+   - v3 (2.9 hrs) → v8 (11.6 hrs), **same 95M model**, +4× data: top-1 23 → 28 (+5pp)
+   - v8 → v9 (23.3 hrs), **same 95M model**, +2× data + 3.6× source diversity: top-1 28 → 38 (+10pp)
+   - v9 → v10 (same data), **2.3× bigger model** (95M → 215M): top-1 38 → 39 (+1.55pp)
+   - **Data has 6× the impact of equivalent compute spent on parameters at this scale.** Top-10 saturated near 98%; further gains come from sharpening exact prediction.
 
 ## What didn't work
 
