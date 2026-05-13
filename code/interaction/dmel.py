@@ -145,30 +145,81 @@ def round_trip_sine(cfg: DMelConfig | None = None, freq_hz: float = 440.0,
                     duration_s: float = 1.0, device: str = "cpu") -> dict:
     """Synthetic sine round-trip. Returns a dict with metrics.
 
-    Useful as a smoke test: a clean tone should survive dMel encode → decode
-    with audible (if not bit-exact) fidelity. Reports SNR and code statistics.
+    Reports two distinct fidelities:
+      - "encoder_lsd_db": log-spectral distance between input and dequantized
+        log-mel-spectrogram. This measures dMel's quantization loss only,
+        independent of vocoder.
+      - "vocoder_snr_db": waveform-domain SNR after Griffin-Lim. Will be
+        poor for pure tones (phase reconstruction), but should be reasonable
+        for speech-like inputs. Replaced by HiFi-GAN later.
     """
     cfg = cfg or DMelConfig()
     t = torch.arange(int(cfg.sample_rate * duration_s), device=device).float() / cfg.sample_rate
     wave = 0.6 * torch.sin(2 * math.pi * freq_hz * t)
     dmel = DMel(cfg, device=device)
     codes = dmel.encode(wave)
-    recon = dmel.decode(codes)
-    # Pad/truncate to same length for comparison
-    n = min(wave.shape[-1], recon.shape[-1])
-    err = wave[:n] - recon[0, :n]
+
+    # Encoder-only fidelity: compute original log-mel, then quantized→dequantized log-mel.
+    mel_orig = dmel._mel_extractor(wave.unsqueeze(0))
+    log_mel_orig = (10.0 * torch.log10(mel_orig.clamp_min(1e-10))).clamp(
+        cfg.db_min, cfg.db_max
+    )
+    normed = codes.float() / (cfg.n_bins - 1)
+    log_mel_recon = (normed * (cfg.db_max - cfg.db_min) + cfg.db_min).transpose(1, 2)
+    encoder_lsd_db = (log_mel_orig - log_mel_recon).pow(2).mean().sqrt().item()
+
+    # Vocoder pipeline (Griffin-Lim)
+    recon_wave = dmel.decode(codes)
+    n = min(wave.shape[-1], recon_wave.shape[-1])
+    err = wave[:n] - recon_wave[0, :n]
     signal_power = (wave[:n] ** 2).mean().item()
     noise_power = (err ** 2).mean().item() + 1e-12
-    snr_db = 10.0 * math.log10(signal_power / noise_power)
+    vocoder_snr_db = 10.0 * math.log10(signal_power / noise_power)
+
     return {
-        "snr_db": snr_db,
+        "encoder_lsd_db": encoder_lsd_db,  # lower is better; <2 dB is good
+        "vocoder_snr_db": vocoder_snr_db,  # higher is better
         "codes_shape": tuple(codes.shape),
         "codes_min": int(codes.min().item()),
         "codes_max": int(codes.max().item()),
         "codes_mean": float(codes.float().mean().item()),
         "n_unique_codes": int(codes.unique().numel()),
         "in_samples": int(wave.shape[-1]),
-        "out_samples": int(recon.shape[-1]),
+        "out_samples": int(recon_wave.shape[-1]),
+    }
+
+
+def round_trip_chirp(cfg: DMelConfig | None = None, f0: float = 100.0, f1: float = 4000.0,
+                     duration_s: float = 1.0, device: str = "cpu") -> dict:
+    """Log-frequency chirp round-trip. Broadband signal — Griffin-Lim does better
+    on this than on a pure tone. Same metrics as round_trip_sine."""
+    cfg = cfg or DMelConfig()
+    n = int(cfg.sample_rate * duration_s)
+    t = torch.arange(n, device=device).float() / cfg.sample_rate
+    # log-frequency chirp: f(t) = f0 * (f1/f0) ** (t/duration)
+    k = (f1 / f0) ** (1.0 / duration_s)
+    phase = 2 * math.pi * f0 * (k ** t - 1) / math.log(k)
+    wave = 0.6 * torch.sin(phase)
+    dmel = DMel(cfg, device=device)
+    codes = dmel.encode(wave)
+    mel_orig = dmel._mel_extractor(wave.unsqueeze(0))
+    log_mel_orig = (10.0 * torch.log10(mel_orig.clamp_min(1e-10))).clamp(
+        cfg.db_min, cfg.db_max
+    )
+    normed = codes.float() / (cfg.n_bins - 1)
+    log_mel_recon = (normed * (cfg.db_max - cfg.db_min) + cfg.db_min).transpose(1, 2)
+    encoder_lsd_db = (log_mel_orig - log_mel_recon).pow(2).mean().sqrt().item()
+    recon_wave = dmel.decode(codes)
+    nmin = min(wave.shape[-1], recon_wave.shape[-1])
+    err = wave[:nmin] - recon_wave[0, :nmin]
+    signal_power = (wave[:nmin] ** 2).mean().item()
+    noise_power = (err ** 2).mean().item() + 1e-12
+    vocoder_snr_db = 10.0 * math.log10(signal_power / noise_power)
+    return {
+        "encoder_lsd_db": encoder_lsd_db,
+        "vocoder_snr_db": vocoder_snr_db,
+        "codes_shape": tuple(codes.shape),
+        "n_unique_codes": int(codes.unique().numel()),
     }
 
 
@@ -182,11 +233,20 @@ if __name__ == "__main__":
     print(f"[dmel] cfg: fps={cfg.frames_per_second} "
           f"samples/microturn={cfg.samples_per_microturn} "
           f"frames/microturn={cfg.frames_per_microturn}", flush=True)
-    print(f"[dmel] running 440Hz sine round-trip...", flush=True)
-    metrics = round_trip_sine(cfg, freq_hz=440.0, duration_s=1.0, device=device)
-    print(json.dumps(metrics, indent=2))
-    if metrics["snr_db"] < 5.0:
-        print(f"[dmel] WARNING: low SNR ({metrics['snr_db']:.1f} dB) — "
-              f"reconstruction likely poor", flush=True)
+    print(f"[dmel] sine 440Hz round-trip...", flush=True)
+    sine_metrics = round_trip_sine(cfg, freq_hz=440.0, duration_s=1.0, device=device)
+    print(json.dumps(sine_metrics, indent=2))
+
+    print(f"[dmel] chirp 100-4000Hz round-trip...", flush=True)
+    chirp_metrics = round_trip_chirp(cfg, f0=100, f1=4000, duration_s=1.0, device=device)
+    print(json.dumps(chirp_metrics, indent=2))
+
+    # The interesting metric is encoder_lsd_db — that's dMel's information loss,
+    # independent of vocoder quality. Anything <3 dB is good per the paper.
+    enc_lsd = max(sine_metrics["encoder_lsd_db"], chirp_metrics["encoder_lsd_db"])
+    print(f"\n[dmel] worst encoder LSD: {enc_lsd:.2f} dB", flush=True)
+    if enc_lsd < 3.0:
+        print(f"[dmel] OK: encoder fidelity within paper's target (<3 dB LSD)", flush=True)
     else:
-        print(f"[dmel] OK: SNR={metrics['snr_db']:.1f} dB", flush=True)
+        print(f"[dmel] WARNING: encoder LSD high — quantization may be too coarse",
+              flush=True)
