@@ -1,6 +1,6 @@
 # Status — when you wake up
 
-Date: 2026-05-09 morning (overnight cycles 75–110), ~110 autonomous cycles, ~8 GPU-hours used out of 100 cap.
+Date: 2026-05-09 (overnight cycles 75–110, plus lit-scan cycles 118–121), ~121 autonomous cycles, ~8 GPU-hours used out of 100 cap.
 
 ## TL;DR — the major novel results
 
@@ -83,6 +83,16 @@ restore(model, originals)  # back to dense
 - **Moderate selectors are layer-specific** (cycle 108): permuting trained selectors among the 13 moderate-retriever layers collapses char_avg from 1.000 to 0.583 (worse than dense). Each moderate selector learned layer-specific patterns.
 - **Strong selectors are ~interchangeable** (cycle 109): permuting the 9 strong retriever selectors only drops char_avg by 0.07 (vs 0.42 for moderates). Strong retrievers all do the same job (find needles) and that function transfers across layers; moderates do layer-bound work.
 - **Paper Results 22 finalized** (cycles 105, 108, 110): mechanism story converges to a tier-dependent layer-specificity claim. 320K trained params split into ~100K transferable (strong) + ~140K layer-bound (moderate) + ~70K dead weight (weak).
+
+## What changed since (cycles 118–121, lit-scan)
+
+No GPU work. Subagent-delegated lit-scan refresh of 2025–2026 sparse-attention literature, with explicit verification step after subagent hallucinations were caught.
+
+- **Cycle 118:** spawned scan; subagent returned 10 candidate arXiv IDs with topic claims. All flagged UNVERIFIED — agents have been observed to fabricate plausible IDs.
+- **Cycle 119:** verified the strongest claim. **arXiv:2506.16640 (ASEntmax, Vasylenko et al., ICLR 2026) is real** and its abstract is direct mechanism convergence with our cycle-77 inversion: *"non-informative tokens accumulate attention probability mass, leading to dispersion and representational collapse."* Their fix: alpha-entmax at training time. Ours: trained-selector retrofit at inference time. Independent attacks, same diagnosis. Specific numbers from the agent (e.g., "96.4% vs 0% on Reverse") were NOT verified — likely confabulated; cited only the abstract framing.
+- **Cycle 120:** added a "Comparison with concurrent work — ASEntmax" paragraph to `papers/05-late-layer-sparse.md` Discussion. Stuck to verified facts only (title, authors, abstract verbatim, complementary-fix framing).
+- **Cycle 121:** batch-verified remaining 8 cycle-118 IDs at arxiv.org. **7 of 10 IDs verified real with matching topics, 3 are real but were mischaracterized by the agent, 0 fully fabricated.** Updated `papers/06-related-work.md` with cautious entries — citing only what was verified, listing mischaracterized entries separately. Strongest next candidates worth reading-before-citing: Stream (arXiv:2510.19875), BSFA (arXiv:2512.07011).
+- **Lesson logged in LOG and 06-related-work:** subagent paper IDs can be real while specific claims are confabulated. Title verification is necessary; claim verification requires reading the PDF.
 
 ## Architecture story across the project
 

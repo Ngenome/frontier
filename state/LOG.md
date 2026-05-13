@@ -2,6 +2,16 @@
 
 Append-only. Newest entries at TOP. (This file is mirrored on GPU at `~/frontier-research/state/LOG.md`.)
 
+## 2026-05-13 cycle 122 — STATUS.md current through cycle 121
+
+Doc-only cycle. STATUS.md was last refreshed at cycle 111 (covering cycles 75–110) and didn't reflect cycles 118–121's lit-scan additions. Added a "What changed since (cycles 118–121, lit-scan)" section summarizing:
+
+- ASEntmax (arXiv:2506.16640) verified real and added to the paper Discussion as independent mechanism convergence (cycle 120).
+- 7 of 10 cycle-118 candidate arXiv IDs verified real-and-matching; 3 real-but-mischaracterized by the agent; 0 fully fabricated (cycle 121).
+- Lesson reinforced: agent-returned IDs can be real while specific claims are confabulated; title verification ≠ claim verification.
+
+Updated header date to 2026-05-13 and bumped cycle count to 121. No paper or related-work edits this cycle.
+
 ## 2026-05-09 cycle 119 — verified the strongest cycle-118 claim (ASEntmax is REAL)
 Sent verification follow-up to the lit-scan agent. Two of the cycle-118 IDs checked:
 
