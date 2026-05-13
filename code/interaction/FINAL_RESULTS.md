@@ -1,0 +1,106 @@
+# Final Results — Interaction-Model Workstream
+
+29-cycle sprint (124-152). Started in response to Thinking Machines' May 11 2026 TML-Interaction announcement. Goal: validate the TML architectural pattern at sub-1B scale on single L40S, train from scratch, surface what works and what doesn't.
+
+## The headline
+
+We have a **from-scratch dMel-LM** trained on real LibriTTS audio that:
+- Runs the **TML micro-turn architecture end-to-end** at p90 = 58 ms / 200 ms tick (6× under budget on L40S)
+- **Predicts the next mel-bin code correctly 38% of the time** on held-out test audio (30× chance) and is in the top-10 for 98% of frames (near ceiling)
+- Generates **statistically speech-textured** output: matches real LibriTTS on 4/4 spectrogram fingerprint moments
+- Genuinely **uses its context** (real-seed loss < shuffled < silence, paired t-test significant)
+
+The model output isn't intelligible — it sounds like speech-textured babble rather than words. Per KALL-E's data scaling law, intelligibility needs ~500 hrs of training data; we trained on 23 hrs.
+
+## The version trajectory
+
+| Version | Architecture | Data | Audio top-1 | Top-5 | Top-10 | Notes |
+|---|---|---|---|---|---|---|
+| v1 | 32M, hop=160 | 1024 win | 14.23% | 43.51% | 68.65% | First working model |
+| v2 | 95M, hop=160 | 4096 win | 16.35% | 51.06% | 77.12% | More params helped |
+| v3 | 95M, **hop=256** (HiFi-GAN native) | 4096 win | 23.09% | 78.31% | 95.78% | Switched to HiFi-GAN-compat dMel |
+| v4 | 95M + text head (uniform spread) | 4096 win | — | — | — | ❌ Text task degenerate |
+| v5 | 95M + paired-speaker turn marker | 4096 pairs | — | — | — | ❌ Turn marker ignored (t=0.08) |
+| v6 | 95M + text head (Whisper-aligned) | 1024 win | 17.99% | 68.98% | 90.18% | Text supervision works (24× chance); audio overfit |
+| v7 | Same as v6, 4× more data | 4096 win | 20.87% | 74.96% | 94.37% | Less overfit but still loses to v3 |
+| v8 | 95M (v3 arch) | **16384 win** | 27.81% | 86.18% | 98.03% | Data scaling: +5pp top-1 |
+| v9 | 95M, clean.360 | 32768 win | **37.81%** | **88.05%** | 97.62% | Data scaling: +10pp top-1 |
+| v10 | **215M**, clean.360 | 32768 win | _pending_ | _pending_ | _pending_ | Capacity lever (training) |
+
+## What worked
+
+1. **Architecture validation** (cycles 124-129)
+   - dMel encoder: 0.43 dB LSD (paper target <3 dB) on synthetic round-trip
+   - 200 ms micro-turn streaming with persistent KV cache: p90 = 31 ms at 240 s sessions / 412M params
+   - Real Qwen2.5-0.5B (494M) confirms same budget at HF cache scale
+   - Encoder-free design (dMel + future hMLP) is genuinely simpler than Moshi's Mimi codec
+
+2. **From-scratch training** (cycles 130-133, 137-140)
+   - Streaming HF datasets work fine; LibriTTS-R is the working free source
+   - HiFi-GAN-compatible dMel config (hop=256, slaney) + SpeechBrain HiFi-GAN vocoder = direct native decode, no interpolation
+   - End-to-end streaming demo runs the full architecture on real audio at 57 ms/200 ms tick
+
+3. **Three independent "the model learned something" signals** (cycles 139, 141, 142)
+   - Predictive: top-10 = 95.78% (v3) / 98.03% (v8) / 97.62% (v9)
+   - Generative fingerprint: matches real speech on 4/4 distributional moments
+   - Conditioning: real-seed loss 1.86 < random 1.94 < shuffled 2.03 < silence 2.07 (paired t > 2)
+
+4. **Data scaling** (cycles 149-151)
+   - v3 (2.9 hrs) → v8 (11.6 hrs): top-1 23 → 28 (+5pp)
+   - v8 → v9 (23.3 hrs): top-1 28 → 38 (+10pp)
+   - Top-10 saturated near 98%; further gains come from sharpening exact prediction
+
+## What didn't work
+
+1. **Uniform-spread inner monologue** (v4, cycle 143). Distributing text characters evenly across audio frames made the text task trivial. Model memorized the regular PAD pattern. Audio loss got slightly worse from the wasted capacity.
+
+2. **Turn-boundary marker for fake dialogue** (v5, cycle 144). Concatenating two different-speaker LibriTTS clips with an all-zero "boundary" frame: model ignored the marker. Paired t-test for "with boundary differs from no boundary" gave t = 0.08. Real conversation structure can't be faked with a single sentinel frame.
+
+3. **Inner monologue with proper Whisper alignment** (v6/v7, cycles 145, 148). At 95M params + ≤23 hrs effective data, the text head ate parameter budget without paying back in audio quality. v7 (with v3's data scale) was ~2pp top-1 below v3. Text supervision worked for text prediction (top-1 24× chance) but didn't transfer to audio at our scale. Moshi reports NLL 4.36 → 2.77 from this technique — but at 7B params + 7M hrs pretraining.
+
+4. **Real dialogue datasets via HF streaming** (cycle 144). Tried IVLLab/MultiDialog, BAAI/CS-Dialogue, ZiqiaoPeng/DualTalk_Dataset, snorbyte/world-audio-natural-conversations-sample. All failed: script-based datasets deprecated, gated, or wrong format. Pivoted to LibriTTS paired-speaker proxy (which then failed for a different reason — see v5).
+
+## Architecture choices
+
+| Decision | What we picked | Why |
+|---|---|---|
+| Audio tokenization | dMel (Bai 2024) | Encoder-free, paper-clean, no codec to train |
+| Vocoder | SpeechBrain HiFi-GAN LibriTTS 16kHz | Free, matches our 80-mel/16kHz/hop=256 config |
+| Backbone | Custom transformer with sum-of-per-channel-codes frame embedding | Parameter-efficient (80×80 codes → single dim) |
+| Loss | Per-channel CE on next-frame, mean across channels | Standard, gives interpretable per-bin probability |
+| Inference | Causal attention with KV cache, F.scaled_dot_product_attention | Matches the streaming pattern |
+| Training | AdamW + cosine LR + bf16 | Standard; bf16 fits 215M model + 32k buffer on 46GB L40S |
+
+## What we know now that TML's blog didn't say
+
+- Their **encoder-free choice** (dMel + hMLP) is much easier to replicate than Moshi-style RVQ codecs
+- The **200 ms micro-turn budget** is easy to meet at sub-1B scale; we hit 57 ms / 200 ms tick with massive headroom. The latency story is real
+- **Data is the dominant lever** at small scale, by a wide margin. Even after model scales to 215M (v10), the v3 → v9 jump from data outweighs likely v9 → v10 jump from capacity. Their 7M hrs of pretraining isn't decoration
+- **Multi-stream supervision needs proper alignment + proper scale.** Cheap structural hacks (uniform spread, sentinel frames) get ignored or degenerate the task
+
+## Audio artifacts to listen to
+
+All under `Documents/frontier_audio/`:
+
+| Folder | What |
+|---|---|
+| `vocoder_ceiling/` | Real LibriTTS clip + HiFi-GAN reconstruction (vocoder quality reference) |
+| `v3_audio/`, `v6_audio/`, `v7_audio/`, `v8_audio/`, `v9_audio/` | Same seed, model output via HiFi-GAN, each row of the table above |
+| `v3_stream_demo/` | 6 seconds of streaming model output, 200 ms chunks concatenated |
+| `v2_hifigan/` | Earlier model through HiFi-GAN (with interpolation), pre-v3 reference |
+
+## Open paths if you want to continue
+
+1. **Data lever — more LibriTTS.** Use train.other.500 (500 hrs but noisier) for full ~860 hrs available. Plus, GigaSpeech/Common Voice. KALL-E's intelligibility threshold is ~500 hrs.
+
+2. **Real dialogue data.** Look for direct WAV-pair downloads bypassing the HF streaming format issues. Or generate synthetic dialogues with Dia (Nari Labs) / VibeVoice — those 2026 models do explicit multi-speaker conversation TTS.
+
+3. **Inner monologue at scale.** v6/v7 showed the technique works for text prediction. To get audio benefit, we need either much more aligned data (1000+ hrs, requires Whisper preprocessing pipeline at scale) or much bigger model (1B+).
+
+4. **Dialogue-style fine-tuning.** Initialize from v9 weights, fine-tune on a small high-quality dialogue dataset.
+
+## Honest framing
+
+We've built a working architectural prototype of TML's pattern, validated every individual design choice at small scale, and identified data as the rate-limiting factor on quality. We have NOT built a model that can hold a conversation, or even say recognizable words. That gap is not architectural — it's compute/data — and the path is well-understood.
+
+The headline win is **the architecture, latency budget, and training recipe all work end-to-end on a single L40S in minutes-to-tens-of-minutes per experiment**. That's the foundation. Everything else is scale.
