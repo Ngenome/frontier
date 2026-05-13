@@ -26,6 +26,7 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
 | v8 | 95M (v3 arch) | **16384 win** | 27.81% | 86.18% | 98.03% | Data scaling: +5pp top-1 |
 | v9 | 95M, clean.360 | 32768 win | **37.81%** | **88.05%** | 97.62% | Data scaling: +10pp top-1 |
 | v10 | **215M**, clean.360 | 32768 win | 39.36% | 89.64% | 97.93% | Capacity lever: only +1.55pp top-1 vs v9 |
+| v11 | 215M, clean.360 | **65536 win** | **41.09%** | **90.84%** | **98.06%** | 2× more data, +1.73pp top-1 vs v10 — top of trajectory |
 
 ## What worked
 
@@ -45,11 +46,24 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
    - Generative fingerprint: matches real speech on 4/4 distributional moments
    - Conditioning: real-seed loss 1.86 < random 1.94 < shuffled 2.03 < silence 2.07 (paired t > 2)
 
-4. **Data scaling dominates capacity scaling** (cycles 149-154)
+4. **Data scaling dominates capacity scaling** (cycles 149-154, 161)
    - v3 (2.9 hrs) → v8 (11.6 hrs), **same 95M model**, +4× data: top-1 23 → 28 (+5pp)
    - v8 → v9 (23.3 hrs), **same 95M model**, +2× data + 3.6× source diversity: top-1 28 → 38 (+10pp)
    - v9 → v10 (same data), **2.3× bigger model** (95M → 215M): top-1 38 → 39 (+1.55pp)
+   - v10 → v11 (same 215M), **+2× data**: top-1 39 → 41 (+1.73pp)
    - **Data has 6× the impact of equivalent compute spent on parameters at this scale.** Top-10 saturated near 98%; further gains come from sharpening exact prediction.
+
+5. **Whisper-coherence vs top-k can diverge** (cycle 158-161)
+   - Multi-seed Whisper transcription of model outputs reveals a second quality axis.
+   - v9 (smaller, less data) has **better Whisper logprob** (-1.32 mean) than v10 (-2.42) or v11 (-3.49).
+   - But v11's transcripts are visibly **longer and more sentence-shaped** — they include real-English structure with occasional non-words ("Xangroa", "Casied") that drag Whisper's per-word confidence.
+   - v9 outputs short common phrases ("Thank you. Bye. Bye.") — Whisper-easy but lexically narrow.
+   - Two metrics measure different things: top-k = per-frame precision; Whisper-lp = pattern-matchable-to-English-phonemes.
+   - Whisper baselines confirm it doesn't hallucinate on noise (white noise/silence/random codes → empty transcription). Real LibriTTS sits at -0.28.
+
+6. **Critical bug fix** (cycle 157)
+   - dB → ln(amplitude) conversion was using `/20` instead of `/10`. Every continuation.wav generated since cycle 138 had half-magnitude log-mel values fed to HiFi-GAN → screech artifacts on real audio + extra noise on model output.
+   - Fixed; regenerated audio for all checkpoints. Audio is now clean enough that Whisper transcribes it.
 
 ## What didn't work
 
