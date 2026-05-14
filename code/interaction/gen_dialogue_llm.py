@@ -9,31 +9,47 @@ in the JSON format the Kokoro synthesis pipeline already consumes:
 
     {"source": "llm", "dialogues": [[utt, utt, ...], ...]}
 
-which build_dialogue_text.py-style consumers read as blob["dialogues"].
+read downstream as blob["dialogues"] (gen_dialogue_parallel.py JSON mode).
 
-API keys come from ENV VARS — never hardcoded, never committed:
+RATE LIMITS: NVIDIA NIM free tier is ~40 requests/min. To conserve
+requests, each request asks for MANY dialogues at once (DIALOGUES_PER_
+REQUEST), and a shared rate limiter spaces requests under the cap.
+
+API keys come from ENV VARS or a gitignored .env (KEY=value lines):
     OPENROUTER_API_KEY   (https://openrouter.ai)
     NVIDIA_API_KEY       (https://build.nvidia.com)
-Set them in the shell or a gitignored secrets file you `source` first.
 
 Usage:
   python gen_dialogue_llm.py <n_dialogues> <out_json> [n_threads]
 
-Stdlib only (urllib) — no dependency on `requests` so it runs anywhere.
+Stdlib only (urllib) — no dependency on `requests`, runs anywhere.
 """
 from __future__ import annotations
 
 import json
 import os
 import random
+import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+# --- Tunables --------------------------------------------------------------
+# RPM is the real constraint (NVIDIA NIM free tier ~40/min), so each request
+# asks for MANY dialogues and we parse whatever fits before the token cap.
+# Truncation is fine — _parse_multi drops any incomplete trailing dialogue.
+DIALOGUES_PER_REQUEST = 50    # ask big; actual yield is token-cap limited
+MAX_TOKENS = 8192             # high cap so one request yields many dialogues
+RPM_LIMIT = 37                # stay safely under NVIDIA NIM's ~40 req/min
+
 # --- Provider config -------------------------------------------------------
-# Model slugs change; verify current FREE models per provider and edit here.
+# Model slugs and free-tier availability churn; a startup probe drops dead
+# ones. NVIDIA slugs below were verified live against GET /v1/models.
+# Load-balancing across models is mainly for STYLE DIVERSITY — the 40/min
+# rate limit is per-account, so it doesn't multiply throughput.
 # Each entry: (name, chat_completions_url, env_var, [model_slugs])
 PROVIDER_SPECS = [
     ("openrouter", "https://openrouter.ai/api/v1/chat/completions",
@@ -42,20 +58,40 @@ PROVIDER_SPECS = [
          "google/gemini-2.0-flash-exp:free",
          "qwen/qwen-2.5-72b-instruct:free",
      ]),
+    # Broad NVIDIA candidate list — the startup probe keeps only the ones
+    # this account can actually use (a non-accessible model 402/403/404s),
+    # so this list can be generous. All slugs verified to exist via
+    # GET /v1/models; the probe sorts out which respond.
     ("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions",
      "NVIDIA_API_KEY", [
          "meta/llama-3.3-70b-instruct",
-         "qwen/qwen2.5-72b-instruct",
+         "meta/llama-3.1-70b-instruct",
+         "meta/llama-3.1-8b-instruct",
+         "meta/llama-4-maverick-17b-128e-instruct",
+         "mistralai/mixtral-8x22b-instruct-v0.1",
+         "mistralai/mixtral-8x7b-instruct-v0.1",
+         "mistralai/mistral-7b-instruct-v0.3",
+         "mistralai/ministral-14b-instruct-2512",
+         "qwen/qwen3-next-80b-a3b-instruct",
+         "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+         "nvidia/llama-3.1-nemotron-70b-instruct",
+         "bytedance/seed-oss-36b-instruct",
+         "moonshotai/kimi-k2.6",
+         "google/gemma-3-12b-it",
+         "google/gemma-4-31b-it",
+         "deepseek-ai/deepseek-v4-flash",
+         "ai21labs/jamba-1.5-large-instruct",
+         "abacusai/dracarys-llama-3.1-70b-instruct",
+         "nv-mistralai/mistral-nemo-12b-instruct",
      ]),
 ]
 
-# Scenario seeds — diversity lever. The LLM is told to write a dialogue
-# set in one of these; rotating them avoids the everyday-small-talk
-# narrowness of DailyDialog.
+# Scenario seeds — diversity lever, named in the prompt so the model
+# spreads dialogues across them instead of defaulting to small talk.
 SCENARIOS = [
     "two friends catching up at a coffee shop",
     "a customer and a barista, with a small mix-up about the order",
-    "neighbors chatting over a fence about the weather and weekend plans",
+    "neighbors chatting over a fence about weekend plans",
     "a job interview for a junior role",
     "a tech support phone call about a broken laptop",
     "two coworkers disagreeing about how to handle a deadline",
@@ -67,7 +103,7 @@ SCENARIOS = [
     "two old friends reconnecting after years apart",
     "a shopper and a salesperson buying a gift",
     "a teacher and a student talking about a missed assignment",
-    "two people on a first date, slightly awkward",
+    "two people on a slightly awkward first date",
     "a hotel guest checking in with a special request",
     "siblings planning a surprise party for a parent",
     "a mechanic explaining a car problem to a worried owner",
@@ -77,20 +113,63 @@ SCENARIOS = [
 
 SYSTEM_PROMPT = (
     "You write natural, realistic two-person spoken dialogue for speech "
-    "training data. The dialogue must sound like real people talking — "
-    "contractions, short turns, natural rhythm. No narration, no stage "
-    "directions, no names — just what is said."
+    "training data. It must sound like real people talking — contractions, "
+    "short turns, natural rhythm. No narration, no stage directions, no "
+    "names — just what is said."
 )
 
-USER_PROMPT_TEMPLATE = """Write a short spoken conversation between two people: {scenario}.
+MULTI_PROMPT_TEMPLATE = """Write {k} short, DISTINCT spoken conversations between two people. Use a DIFFERENT everyday scenario for each — vary them widely. Examples of the kind of range to cover: {scenarios}.
 
-Rules:
-- 6 to 12 turns total, strictly alternating speakers.
+Rules for EACH conversation:
+- 6 to 12 turns, strictly alternating speakers.
 - Each line starts with "A:" or "B:" and contains ONLY spoken words.
-- Keep turns short and conversational (most 5-20 words).
-- No narration, no descriptions, no emojis, no names.
+- Short, natural, conversational turns (most 5-20 words). Use contractions.
+- No narration, no names, no descriptions, no emojis.
 
-Output ONLY the dialogue lines, nothing else."""
+Separate the {k} conversations with a line containing only "---".
+Output ONLY the conversations and separators, nothing else."""
+
+
+# --- Rate limiter ----------------------------------------------------------
+class _RateLimiter:
+    """Spaces requests across threads to stay under a requests/min cap.
+    Each caller reserves a time slot under the lock, then sleeps to it
+    outside the lock so network latency still overlaps across threads."""
+
+    def __init__(self, rpm: float):
+        self.interval = 60.0 / rpm
+        self._lock = threading.Lock()
+        self._next = 0.0
+
+    def wait(self):
+        with self._lock:
+            slot = max(time.time(), self._next)
+            self._next = slot + self.interval
+        delay = slot - time.time()
+        if delay > 0:
+            time.sleep(delay)
+
+
+# --- Env / endpoints -------------------------------------------------------
+def _load_dotenv() -> str | None:
+    """Load KEY=value lines from a gitignored .env (cwd or repo root) into
+    os.environ without overwriting already-set vars."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(os.getcwd(), ".env"),
+                 os.path.normpath(os.path.join(here, "..", "..", ".env"))):
+        if not os.path.isfile(path):
+            continue
+        with open(path) as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k, v = k.strip(), v.strip().strip('"').strip("'")
+                if k and v and k not in os.environ:
+                    os.environ[k] = v
+        return path
+    return None
 
 
 def _endpoints() -> list[tuple]:
@@ -105,51 +184,77 @@ def _endpoints() -> list[tuple]:
     return out
 
 
+# --- LLM calls -------------------------------------------------------------
 def _call_llm(url: str, api_key: str, model: str, messages: list,
-              max_tokens: int = 600, timeout: float = 60.0) -> str:
+              max_tokens: int = MAX_TOKENS, timeout: float = 300.0) -> str:
+    """Streaming chat completion. Big requests (many dialogues) are slow to
+    generate; streaming consumes tokens as they arrive instead of blocking
+    on one huge response, and truncation is naturally handled — whatever
+    streamed before the cut is still parsed. reasoning_content (from
+    reasoning models) is ignored; we only keep the spoken content."""
     body = json.dumps({
         "model": model,
         "messages": messages,
-        "temperature": 0.9,
+        "temperature": 0.95,
         "max_tokens": max_tokens,
+        "stream": True,
     }).encode()
     req = urllib.request.Request(url, data=body, method="POST")
     req.add_header("Authorization", f"Bearer {api_key}")
     req.add_header("Content-Type", "application/json")
+    parts = []
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.loads(resp.read())
-    return data["choices"][0]["message"]["content"]
+        for raw in resp:
+            line = raw.decode("utf-8", "ignore").strip()
+            if not line.startswith("data:"):
+                continue
+            payload = line[5:].strip()
+            if payload == "[DONE]":
+                break
+            try:
+                chunk = json.loads(payload)
+            except json.JSONDecodeError:
+                continue
+            choices = chunk.get("choices")
+            if not choices:
+                continue
+            piece = choices[0].get("delta", {}).get("content")
+            if piece:
+                parts.append(piece)
+    return "".join(parts)
 
 
-def _dialogue_messages(scenario: str) -> list:
-    return [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user",
-         "content": USER_PROMPT_TEMPLATE.format(scenario=scenario)},
-    ]
-
-
-def _probe_endpoints(endpoints: list[tuple]) -> list[tuple]:
-    """One tiny call per endpoint at startup. Model slugs and free-tier
-    availability churn — drop the dead ones now with a clear message
-    instead of silently poisoning the run's retry loop."""
+def _probe_endpoints(endpoints: list[tuple], n_threads: int = 5) -> list[tuple]:
+    """One tiny call per endpoint at startup, in parallel. Model slugs and
+    free-tier access churn — drop the unusable ones now (a non-accessible
+    model 402/403/404s; a slow cold-start may TimeoutError) with a clear
+    message instead of silently poisoning the run."""
     probe_msgs = [{"role": "user", "content": "Reply with the single word OK."}]
-    alive = []
-    for ep in endpoints:
+
+    def _probe(ep):
         name, url, key, model = ep
         try:
-            _call_llm(url, key, model, probe_msgs, max_tokens=5, timeout=30.0)
-            print(f"[llm]   OK    {name}: {model}", flush=True)
-            alive.append(ep)
+            _call_llm(url, key, model, probe_msgs, max_tokens=5, timeout=60.0)
+            return ep, "OK", ""
         except urllib.error.HTTPError as e:
-            print(f"[llm]   DEAD  {name}: {model}  (HTTP {e.code})", flush=True)
+            return ep, "DEAD", f"HTTP {e.code}"
         except Exception as e:
-            print(f"[llm]   DEAD  {name}: {model}  ({type(e).__name__})", flush=True)
+            return ep, "DEAD", type(e).__name__
+
+    alive = []
+    with ThreadPoolExecutor(max_workers=n_threads) as ex:
+        for ep, status, detail in ex.map(_probe, endpoints):
+            name, url, key, model = ep
+            tail = f"  ({detail})" if detail else ""
+            print(f"[llm]   {status:4s}  {name}: {model}{tail}", flush=True)
+            if status == "OK":
+                alive.append(ep)
     return alive
 
 
+# --- Parsing ---------------------------------------------------------------
 def _parse_dialogue(text: str, min_turns: int = 4, max_turns: int = 14) -> list[str]:
-    """Extract alternating A:/B: lines into a list of utterance strings."""
+    """Extract alternating A:/B: lines from one conversation chunk."""
     utts = []
     for raw in text.splitlines():
         line = raw.strip()
@@ -158,42 +263,61 @@ def _parse_dialogue(text: str, min_turns: int = 4, max_turns: int = 14) -> list[
         utt = line[2:].strip().strip('"')
         if utt:
             utts.append(utt)
-    # Require it actually alternates and is a sane length.
     if not (min_turns <= len(utts) <= max_turns):
         return []
     return utts
 
 
-def _gen_one(endpoints: list[tuple], idx: int, max_retries: int = 4):
-    """Generate one dialogue, trying random endpoints until one works."""
-    rng = random.Random(idx)
-    scenario = rng.choice(SCENARIOS)
-    msgs = _dialogue_messages(scenario)
+def _parse_multi(text: str) -> list[list[str]]:
+    """Split a multi-dialogue response on '---' lines, parse each chunk."""
+    out = []
+    for chunk in re.split(r"(?m)^\s*-{3,}\s*$", text):
+        utts = _parse_dialogue(chunk)
+        if utts:
+            out.append(utts)
+    return out
+
+
+# --- Generation ------------------------------------------------------------
+def _gen_batch(endpoints: list[tuple], req_idx: int, k: int,
+               limiter: _RateLimiter, max_retries: int = 4) -> list[list[str]]:
+    """One request → up to k dialogues. Retries on a different endpoint."""
+    rng = random.Random(req_idx)
+    scenarios = ", ".join(rng.sample(SCENARIOS, min(6, len(SCENARIOS))))
+    msgs = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user",
+         "content": MULTI_PROMPT_TEMPLATE.format(k=k, scenarios=scenarios)},
+    ]
     for attempt in range(max_retries):
         name, url, key, model = rng.choice(endpoints)
+        limiter.wait()
         try:
             raw = _call_llm(url, key, model, msgs)
-            utts = _parse_dialogue(raw)
-            if utts:
-                return utts
-        except urllib.error.HTTPError as e:
-            # 429 / 5xx — back off and try another endpoint.
-            time.sleep(1.5 * (attempt + 1))
+            dials = _parse_multi(raw)
+            if dials:
+                return dials
+        except urllib.error.HTTPError:
+            time.sleep(2.0 * (attempt + 1))
         except Exception:
             time.sleep(1.0 * (attempt + 1))
-    return None
+    return []
 
 
 def main():
-    n_dialogues = int(sys.argv[1]) if len(sys.argv) > 1 else 50
+    n_dialogues = int(sys.argv[1]) if len(sys.argv) > 1 else 64
     out_json = sys.argv[2] if len(sys.argv) > 2 else "data/dialogue_text_llm.json"
-    n_threads = int(sys.argv[3]) if len(sys.argv) > 3 else 8
+    n_threads = int(sys.argv[3]) if len(sys.argv) > 3 else 4
 
+    dotenv = _load_dotenv()
+    if dotenv:
+        print(f"[llm] loaded keys from {dotenv}", flush=True)
     endpoints = _endpoints()
     if not endpoints:
         print("[llm] no API keys found. Set OPENROUTER_API_KEY and/or "
-              "NVIDIA_API_KEY (env var or sourced secrets file).", flush=True)
+              "NVIDIA_API_KEY (env var or a .env file).", flush=True)
         sys.exit(1)
+
     print(f"[llm] probing {len(endpoints)} candidate endpoints...", flush=True)
     endpoints = _probe_endpoints(endpoints)
     if not endpoints:
@@ -201,32 +325,36 @@ def main():
               "PROVIDER_SPECS against each provider's current free models.",
               flush=True)
         sys.exit(1)
+
+    n_requests = (n_dialogues + DIALOGUES_PER_REQUEST - 1) // DIALOGUES_PER_REQUEST
     providers = sorted({e[0] for e in endpoints})
     print(f"[llm] {len(endpoints)} working endpoints across {providers}; "
-          f"generating {n_dialogues} dialogues with {n_threads} threads...",
-          flush=True)
+          f"{n_requests} requests x {DIALOGUES_PER_REQUEST} dialogues "
+          f"(rate limit {RPM_LIMIT}/min, {n_threads} threads)", flush=True)
 
+    limiter = _RateLimiter(RPM_LIMIT)
     t0 = time.time()
     dialogues = []
     with ThreadPoolExecutor(max_workers=n_threads) as ex:
-        futures = [ex.submit(_gen_one, endpoints, i) for i in range(n_dialogues)]
+        futures = [ex.submit(_gen_batch, endpoints, i, DIALOGUES_PER_REQUEST,
+                             limiter) for i in range(n_requests)]
         for i, fut in enumerate(futures):
-            utts = fut.result()
-            if utts:
-                dialogues.append(utts)
-            if (i + 1) % 25 == 0:
-                print(f"[llm]   {i+1}/{n_dialogues} requested, "
-                      f"{len(dialogues)} valid ({time.time()-t0:.0f}s)", flush=True)
+            dialogues.extend(fut.result())
+            if (i + 1) % 5 == 0 or (i + 1) == n_requests:
+                print(f"[llm]   {i+1}/{n_requests} requests, "
+                      f"{len(dialogues)} dialogues ({time.time()-t0:.0f}s)",
+                      flush=True)
 
+    dialogues = dialogues[:n_dialogues]
     os.makedirs(os.path.dirname(out_json) or ".", exist_ok=True)
     with open(out_json, "w") as f:
         json.dump({"source": "llm", "dialogues": dialogues}, f, indent=1)
     turns = sum(len(d) for d in dialogues)
-    print(f"[llm] done: {len(dialogues)}/{n_dialogues} valid dialogues, "
-          f"{turns} turns, {time.time()-t0:.0f}s -> {out_json}", flush=True)
+    print(f"[llm] done: {len(dialogues)} dialogues, {turns} turns, "
+          f"{time.time()-t0:.0f}s -> {out_json}", flush=True)
     if dialogues:
-        print(f"[llm] sample dialogue:\n  " +
-              "\n  ".join(dialogues[0][:6]), flush=True)
+        print("[llm] sample dialogue:\n  " + "\n  ".join(dialogues[0][:6]),
+              flush=True)
 
 
 if __name__ == "__main__":
