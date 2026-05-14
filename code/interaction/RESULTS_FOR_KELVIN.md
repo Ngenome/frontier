@@ -1,4 +1,4 @@
-# Results for Kelvin — interaction-model workstream (cycles 124-172)
+# Results for Kelvin — interaction-model workstream (cycles 124-193)
 
 **Read this first.** The detailed log is `FINAL_RESULTS.md`; this is the digest.
 
@@ -48,12 +48,37 @@ the assistant speaks in the gaps of the user's speech.
 - Can't honestly evaluate — LRS3-test has only 385 valid clips, all consumed in training
 - Needs VoxCeleb-scale data (not HF-streamable, needs manual acquisition)
 
-**Dialogue (v15):** ⭐
+**Dialogue (v15, v16):** ⭐
 - Synthetic pipeline: DailyDialog text → Kokoro 2-voice TTS → parallel speaker tracks
 - Turn-taking: **100% teacher-forced, 96-99% autoregressive** (baseline 49%)
 - Content quality on par with audio-only
 - **This is what v5 failed at** — the fix was real conversational data, not architecture
 - Streaming demo: 76ms/chunk mean, 94% under 200ms budget
+- v16: scaled dialogue, content quality up, turn-taking robust 89-94%
+
+**Flow head + unified stack (v17, v18, v18b):**
+- v17: conditional-OT flow-matching head trained — the TML-faithful continuous
+  audio output path works
+- v18: the full unified stack (text + 2 audio streams + flow head in ONE
+  transformer). Trains stably, but autoregressive generation degrades
+- v18b ablation root-caused it (cycle 180): the **text head memorizes**
+  (text_loss → 0.001) because the 12288-window buffer is tiny relative to
+  text-head capacity; a memorized text head emits degenerate tokens that,
+  fed back during generation, poison the audio. Toggling text feedback OFF
+  at generation time recovered turn-taking 20% → 66%
+- **Consistent theme:** every component works alone; combining them needs scale
+
+**Data pipeline rebuild (cycles 185-193):**
+- 3-tier synthetic data: Kokoro bulk (6-worker parallel, 6.3 dialogues/sec) +
+  Chatterbox-Turbo expressive tier + disfluency injection module
+- Fixed a single-speaker bug — Chatterbox has no built-in voice IDs, needed
+  reference-clip voice cloning for true two-speaker dialogue
+- Disfluency injection (um/uh/restarts) was tried and **walked back**: you
+  found it degraded naturalness ("adds repeated words... less natural"), so
+  the bulk corpus stays clean Kokoro
+- **Corpus grew 3×: 3000 → 9075 clean dialogues (~26h → ~79h)**
+- v19 (queued): v18b architecture, buffer 4× larger, on the enlarged corpus —
+  the direct test of whether data scale dissolves the v18b memorization wall
 
 ## Three independent "the model learned something" signals
 
@@ -74,32 +99,43 @@ returns *empty* on actual noise/silence, so this is real phoneme structure.
 
 ## What's NOT done (honest gaps)
 
-- **Intelligibility** — needs ~500 hrs of data. We have 12-50 hrs. Architecture
-  is fine; this is pure scale.
+- **Intelligibility** — needs ~500 hrs of data. We now have ~79 hrs (up from
+  12-50). Architecture is fine; this is pure scale.
 - **Honest multimodal eval** — needs VoxCeleb / AVSpeech (manual acquisition).
-- **The full unified stack** — text + audio + video + dialogue in one model.
-  Each piece works alone; never combined.
+- **The unified stack at scale** — text + 2 audio streams + flow head IS built
+  (v18/v18b) and trains stably, but the text head memorizes at small data
+  scale and poisons autoregressive generation. v19 is the data-scale test.
 - **Exposure bias in v15** — autoregressive generation drifts on monologue
   windows. Scheduled sampling would help.
 - **Background reasoner** — TML's async-delegation pattern, never started.
+- **Video** — hMLP visual stem works (v14) but never combined with the rest.
 
 ## If you want to continue, ranked by impact
 
-1. **Scale v15** — Kokoro generates 500 dialogues in ~4 min. Generate 5000+,
-   train a bigger dialogue model. Cheap, directly improves the best demo.
-2. **Unified stack** — combine v15 (dialogue) + text head (v13) into one model.
-   The actual TML architecture.
-3. **VoxCeleb** — manual download, build face-crop pipeline, honest multimodal.
-4. **Background reasoner** — Qwen2.5-1.5B as the async delegate. New territory.
-5. **Ship it** — the prototype is complete and documented. Stop here.
+1. **Run v19** (queued) — does 4× data dissolve the v18b memorization wall?
+   The single most informative next experiment.
+2. **More data still** — DailyDialog is exhausted at ~9k dialogues. A second
+   dialogue corpus would push toward the intelligibility scale.
+3. **Chatterbox expressive tier** — small expressive subset where um/uh/laughs
+   render properly (Chatterbox does, Kokoro doesn't).
+4. **VoxCeleb** — manual download, build face-crop pipeline, honest multimodal.
+5. **Background reasoner** — Qwen2.5-1.5B as the async delegate. New territory.
 
 ## Code map (`code/interaction/`)
 
 - `dmel.py` — encoder-free audio tokenizer
 - `hmlp.py` — visual stem
-- `train_dmel_lm{,_v3..v15}.py` — the model versions
-- `gen_dialogue.py` — synthetic dialogue pipeline
-- `data_*.py` — dataloaders (libritts, aligned, dialogue, lrs3)
+- `flow_head.py` — conditional-OT flow-matching audio output (TML-faithful)
+- `train_dmel_lm{,_v3..v19}.py` — the model versions
+- `gen_dialogue.py` / `gen_dialogue_parallel.py` — Kokoro dialogue pipeline
+  (bulk tier; `_parallel` is the 6-worker version)
+- `gen_dialogue_chatterbox.py` — Chatterbox-Turbo expressive tier
+- `build_dialogue_text.py` — DailyDialog text → JSON (decouples text-build
+  from synthesis, since the chatterbox env has no `datasets`)
+- `disfluency.py` — disfluency injection (per-utterance capped; off for bulk)
+- `ref_voices.py` — reference clips for Chatterbox two-speaker cloning
+- `data_*.py` — dataloaders (libritts, aligned, dialogue, dialogue_text, lrs3)
+- `gen_v{15..19}.py` — per-version generation + eval
 - `stream_dialogue_demo.py` — the capstone streaming loop
 - `whisper_eval*.py` — intelligibility eval
 - `FINAL_RESULTS.md` — the full detailed log
