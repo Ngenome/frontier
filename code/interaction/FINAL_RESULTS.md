@@ -1,6 +1,6 @@
 # Final Results — Interaction-Model Workstream
 
-Sprint cycles 124-198. Started in response to Thinking Machines' May 11 2026 TML-Interaction announcement. Goal: validate the TML architectural pattern at sub-1B scale on single L40S, train from scratch, surface what works and what doesn't.
+Sprint cycles 124-216. Started in response to Thinking Machines' May 11 2026 TML-Interaction announcement. Goal: validate the TML architectural pattern at sub-1B scale on single L40S, train from scratch, surface what works and what doesn't.
 
 ## The headline
 
@@ -135,6 +135,40 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
     - **Eval gotcha:** the full-corpus buffer left zero held-out data in the training dir — the eval initially failed with "no held-out window." Fixed properly by synthesizing a true holdout from DailyDialog's `validation` split (never trained on). Same lesson as v14: when an eval can't find held-out data, the training consumed more than you think.
     - **Held-out result (24 turn-balanced windows):** turn-taking **78.4% mean with text feedback ON vs 71.4% OFF**. The sign flipped — v18b had ON *worse* than OFF (text stream net-harmful, "poison"); v19 has ON *better* than OFF. The inner-monologue text stream went from sabotaging generation to mildly helping it. **The memorization wall was a data-scale problem, and data scale fixed it — confirmed.**
     - **Honest limits:** 78% still trails v16 (dialogue-only specialist, 89-94%) — unifying text+audio still costs something. High variance (windows range 3-100%) — exposure-bias drift still wrecks hard windows. Generated inner-monologue text is word-shaped gibberish ("yo' do . wh"), degenerating to vowel-spam on the drift windows — expected for a 215M from-scratch model with a 40-char vocab and no language knowledge; the point is it's now *non-toxic* gibberish.
+
+17. **LLM-generated dialogue data pipeline** (cycles 200-212)
+    - "DailyDialog is exhausted" was a false ceiling — LLMs generate dialogue
+      text on demand. `gen_dialogue_llm.py`: calls free NVIDIA NIM endpoints
+      (12 verified models, OpenAI-compatible), streaming, `.env` keys,
+      cached startup probe, `---`-delimited plain-text output (NOT JSON —
+      truncation-tolerant). `gen_dialogue_parallel.py` gained a JSON-input
+      mode so the LLM text flows straight into the Kokoro synthesis pipeline.
+    - Tuning, all empirical: streaming fixed a 240s timeout; few-shot examples
+      in the *system* prompt anchor dialogue length; asking for a *believable*
+      count (12, not 25) fixes the model's under-delivery; hard request bounds
+      (90s socket + 75s deadline, 2 retries) fixed multi-request hangs.
+    - First validation batch: **286 dialogues, avg 16.9 turns** (median 16,
+      range 6-34), 0 degenerate, coherent over full length — substantially
+      longer/richer than DailyDialog. Awaiting user sample-check before scaling.
+    - This removes the data ceiling: the path to KALL-E's ~500h intelligibility
+      threshold is now generate-on-demand, bottlenecked only by Kokoro synthesis.
+
+18. **v20 — audio modality grafted onto Qwen2.5-0.5B** (cycles 210, 213-216)
+    - The route to actual *knowledge*: v19's machinery works but its text is
+      gibberish because a from-scratch model has none. `BACKBONE_PLAN.md`
+      synthesizes the Moshi (init-from-text, encoder-free, text-replay) and
+      Qwen-Omni (staged freeze-then-unfreeze) recipes.
+    - Built and verified: `DMelLM_v20` — Qwen2.5-0.5B-Instruct backbone (494M)
+      + new audio pieces (12.6M: two dMel FrameEmbeddings → Qwen's 896-dim
+      space, role vectors, FlowHead); text in/out **reuses Qwen's own
+      embed_tokens + lm_head** — the connection to its language knowledge.
+      `data_dialogue_text_bpe.py` puts Qwen BPE tokens on the frame grid
+      (decodes to real English, not 40-char codes). Staged training loop
+      (stage 1 freeze backbone → 2.5% trainable; stage 2 unfreeze at 2e-5).
+    - GPU-verified: smoke test composes end-to-end; real-data training path
+      runs (8 steps, both losses drop, frozen backbone untouched). **Ready to
+      launch — awaiting user go-ahead.** Success criterion: inner-monologue
+      text decodes to real English while turn-taking holds at v19's ~78%.
 
 ## Status: all TML components built; unified stack now trains AND runs autoregressively
 
