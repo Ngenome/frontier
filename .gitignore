@@ -4,3 +4,9 @@ state/STOP
 __pycache__/
 .ipynb_checkpoints/
 .DS_Store
+# secrets — never commit API keys
+.env
+.env.*
+.frontier_secrets
+*.key
+secrets/
