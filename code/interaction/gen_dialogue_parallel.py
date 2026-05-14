@@ -6,11 +6,14 @@ small footprint + partly-CPU pipeline (phonemization) means multiple
 workers overlap CPU/GPU work for real speedup.
 
 Usage:
-  python gen_dialogue_parallel.py <n_dialogues> <out_dir> <n_workers>
+  python gen_dialogue_parallel.py <n_dialogues> <out_dir> <n_workers> [skip] [disfluency]
 
 Each worker w handles dialogue indices [w, w+N, w+2N, ...] (strided),
 saving dialogue_{global_idx:05d}.npz so there are no filename
-collisions.
+collisions. `skip` offsets the DailyDialog slice (and the saved global
+index) so a run is disjoint from an earlier one. `disfluency` (1/0)
+injects um/uh/restarts; nonverbal tags are stripped since Kokoro can't
+render them — the saved transcript matches the audio.
 """
 from __future__ import annotations
 
@@ -23,9 +26,10 @@ import numpy as np
 
 # Reuse the single-process building blocks
 from gen_dialogue import build_dialogues, synth_dialogue, SR
+from disfluency import inject_dialogue, strip_nonverbals
 
 
-def worker(worker_id, n_workers, dialogues, out_dir, result_q):
+def worker(worker_id, n_workers, dialogues, out_dir, base_idx, disfluency, result_q):
     """One worker process: load Kokoro once, synthesize its strided shard."""
     from kokoro import KPipeline
     pipeline = KPipeline(lang_code="a")
@@ -33,12 +37,17 @@ def worker(worker_id, n_workers, dialogues, out_dir, result_q):
     t0 = time.time()
     count = 0
     for idx in range(worker_id, len(dialogues), n_workers):
+        gidx = base_idx + idx
         utts = dialogues[idx]
+        if disfluency:
+            # Inject, then strip [laugh]/[sigh] — Kokoro would speak them.
+            # Seed by global index: reproducible and disjoint per slice.
+            utts = [strip_nonverbals(u) for u in inject_dialogue(utts, seed=gidx)]
         track_a, track_b, timing = synth_dialogue(pipeline, utts, voice_a, voice_b)
         if track_a is None:
             continue
         np.savez(
-            os.path.join(out_dir, f"dialogue_{idx:05d}.npz"),
+            os.path.join(out_dir, f"dialogue_{gidx:05d}.npz"),
             track_a=track_a, track_b=track_b,
             transcript="\n".join(utts), timing=str(timing),
         )
@@ -50,10 +59,13 @@ def main():
     n_dialogues = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     out_dir = sys.argv[2] if len(sys.argv) > 2 else "data/synth_dialogue_par"
     n_workers = int(sys.argv[3]) if len(sys.argv) > 3 else 4
+    skip = int(sys.argv[4]) if len(sys.argv) > 4 else 0
+    disfluency = bool(int(sys.argv[5])) if len(sys.argv) > 5 else False
     os.makedirs(out_dir, exist_ok=True)
 
-    print(f"[par] building {n_dialogues} dialogues from DailyDialog...", flush=True)
-    dialogues = build_dialogues(n_dialogues)
+    print(f"[par] building {n_dialogues} dialogues from DailyDialog "
+          f"(skip={skip}, disfluency={disfluency})...", flush=True)
+    dialogues = build_dialogues(n_dialogues, skip=skip)
     print(f"[par] got {len(dialogues)} dialogues, launching {n_workers} workers",
           flush=True)
 
@@ -62,7 +74,8 @@ def main():
     procs = []
     for w in range(n_workers):
         p = mp.Process(target=worker,
-                       args=(w, n_workers, dialogues, out_dir, result_q))
+                       args=(w, n_workers, dialogues, out_dir, skip,
+                             disfluency, result_q))
         p.start()
         procs.append(p)
     results = [result_q.get() for _ in range(n_workers)]
