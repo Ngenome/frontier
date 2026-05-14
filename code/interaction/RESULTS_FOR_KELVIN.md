@@ -1,4 +1,4 @@
-# Results for Kelvin — interaction-model workstream (cycles 124-193)
+# Results for Kelvin — interaction-model workstream (cycles 124-227)
 
 **Read this first.** The detailed log is `FINAL_RESULTS.md`; this is the digest.
 
@@ -91,6 +91,31 @@ the assistant speaks in the gaps of the user's speech.
 - **Takeaway:** the unified stack now trains AND runs autoregressively. The
   memorization wall was data starvation, and ~79h of clean data fixed it.
 
+**v20 — audio grafted onto Qwen2.5-0.5B (cycles 210-227):** ⭐
+- The route to real *knowledge*: graft the audio modality onto a pretrained
+  text LLM so the inner-monologue stream connects to actual language ability.
+  Built it — Qwen2.5-0.5B backbone + dMel audio in + audio-out head, reusing
+  Qwen's own embed_tokens + lm_head for text. Staged training (freeze → unfreeze).
+- **Evaluated across 3 configs.** Verdict:
+  - **Turn-taking works** (~89-100% held-out).
+  - **Audio: the flow head was the bug.** Clean diagnostic — the "frequency-
+    scrubbing" texture came from the flow head, not the backbone (v17 from-
+    scratch+flow scrubbed too; real-mel→vocoder was clean). The **discrete
+    head** fixed it — back to speech-textured audio.
+  - **Text: still gibberish in all 3 configs.** This is the real finding —
+    confirmed structural, not a tweak. The text is too **sparse on the audio
+    frame grid** (dMel ~62.5 Hz vs text ~3-4 Hz) for Qwen to language-model on.
+    The 2026 literature (Moshi, TASTE, Hume TADA) all converge on fixing this
+    exact token-rate mismatch.
+- **Takeaway:** the machinery (turn-taking, audio) works grafted onto Qwen;
+  the text/knowledge bridge needs a token-rate redesign, not more data or
+  more fusion tweaks.
+
+**Data pipeline (cycles 200-227):** the "DailyDialog exhausted" ceiling was
+false — built an LLM dialogue generator (NVIDIA NIM, crash-safe). Generated +
+synthesized **5,452 LLM dialogues**; combined corpus is now **14,527 dialogues,
+~150h** (up from ~79h). Data is a throughput question now, not a wall.
+
 ## Three independent "the model learned something" signals
 
 1. **Predictive**: top-10 next-frame accuracy 98% on held-out (v11)
@@ -110,27 +135,25 @@ returns *empty* on actual noise/silence, so this is real phoneme structure.
 
 ## What's NOT done (honest gaps)
 
-- **Intelligibility** — needs ~500 hrs of data. We now have ~79 hrs (up from
-  12-50). Architecture is fine; this is pure scale.
+- **Coherent / intelligible speech** — the big one. v20 isolated *why*: the
+  text stream is too sparse on the audio frame grid (token-rate mismatch).
+  Needs a token-rate redesign, not just more data.
+- **The token-rate fix** — lower the dMel frame rate (needs a new vocoder/codec
+  — the current hop=256 is tied to the HiFi-GAN), or text-aligned tokenization
+  (TASTE/TASLA style). This is the next real move on the text axis.
 - **Honest multimodal eval** — needs VoxCeleb / AVSpeech (manual acquisition).
-- **The unified stack at scale** — text + 2 audio streams + flow head IS built
-  (v18/v18b) and trains stably, but the text head memorizes at small data
-  scale and poisons autoregressive generation. v19 is the data-scale test.
-- **Exposure bias in v15** — autoregressive generation drifts on monologue
-  windows. Scheduled sampling would help.
-- **Background reasoner** — TML's async-delegation pattern, never started.
 - **Video** — hMLP visual stem works (v14) but never combined with the rest.
+- **Background reasoner** — TML's async-delegation pattern, never started.
 
 ## If you want to continue, ranked by impact
 
-1. **Run v19** (queued) — does 4× data dissolve the v18b memorization wall?
-   The single most informative next experiment.
-2. **More data still** — DailyDialog is exhausted at ~9k dialogues. A second
-   dialogue corpus would push toward the intelligibility scale.
-3. **Chatterbox expressive tier** — small expressive subset where um/uh/laughs
-   render properly (Chatterbox does, Kokoro doesn't).
-4. **VoxCeleb** — manual download, build face-crop pipeline, honest multimodal.
-5. **Background reasoner** — Qwen2.5-1.5B as the async delegate. New territory.
+1. **Token-rate redesign** — *the* blocker for coherent text/speech. Lower the
+   audio frame rate (≈12-25 Hz like Moshi/GLM-4-Voice, needs a new decode path)
+   or move to text-aligned tokenization (TASTE/TASLA). A real redesign.
+2. **Retrain on the 14.5k-dialogue corpus** — would help turn-taking/audio
+   (already decent); will NOT fix the text — that's the token-rate issue.
+3. **VoxCeleb** — manual download, face-crop pipeline, honest multimodal.
+4. **Background reasoner** — Qwen2.5-1.5B as the async delegate. New territory.
 
 ## Code map (`code/interaction/`)
 
