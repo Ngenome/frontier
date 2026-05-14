@@ -62,30 +62,35 @@ def generate(model, window, user_codes, pad_id, device="cuda",
 def main():
     device = "cuda"
     stage = 1
+    fusion = "sum"
     out_dir = None
     heldout_dir = "data/synth_dialogue_heldout"
     for a in sys.argv[1:]:
         if a.isdigit():
             stage = int(a)
-        elif a == "notext":
-            pass
+        elif a in ("notext", "sum", "learned"):
+            if a in ("sum", "learned"):
+                fusion = a
         elif os.path.isdir(a):
             heldout_dir = a
         else:
             out_dir = a
     text_feedback = "notext" not in sys.argv
-    out_dir = out_dir or f"checkpoints/dmel_lm_v20/audio_stage{stage}"
+    ckpt_dir = "checkpoints/dmel_lm_v20_learned" if fusion == "learned" \
+        else "checkpoints/dmel_lm_v20"
+    out_dir = out_dir or f"{ckpt_dir}/audio_stage{stage}"
     os.makedirs(out_dir, exist_ok=True)
 
-    ckpt = f"checkpoints/dmel_lm_v20/ckpt_stage{stage}.pt"
+    ckpt = f"{ckpt_dir}/ckpt_stage{stage}.pt"
     ck = torch.load(ckpt, map_location=device, weights_only=False)
     cfg = ck["cfg"]
     window = cfg["window"]
+    fusion = ck.get("fusion", "sum")
     dmel_cfg = DMelConfig(**ck["dmel_cfg"])
     pad_id = ck["text_pad_id"]
     tok, _ = get_tokenizer()
 
-    model = DMelLM_v20(text_pad_id=pad_id).to(device).bfloat16()
+    model = DMelLM_v20(text_pad_id=pad_id, fusion=fusion).to(device).bfloat16()
     model.load_state_dict(ck["model"])
     model.eval()
     voc = load_hifigan(device)

@@ -51,7 +51,7 @@ class DMelLM_v20(nn.Module):
     """
 
     def __init__(self, qwen_id: str = QWEN_ID, n_channels: int = 80,
-                 n_bins: int = 80, text_pad_id: int = 0):
+                 n_bins: int = 80, text_pad_id: int = 0, fusion: str = "sum"):
         super().__init__()
         from transformers import AutoModelForCausalLM
         self.qwen = AutoModelForCausalLM.from_pretrained(
@@ -61,12 +61,28 @@ class DMelLM_v20(nn.Module):
         self.n_channels = n_channels
         self.n_bins = n_bins
         self.text_pad_id = text_pad_id
+        self.fusion = fusion
 
         # New audio-input pathways — must learn to land in Qwen's emb space.
         self.frame_emb_user = FrameEmbedding(n_channels, n_bins, dim)
         self.frame_emb_asst = FrameEmbedding(n_channels, n_bins, dim)
-        self.role_user = nn.Parameter(torch.randn(dim) * 0.02)
-        self.role_asst = nn.Parameter(torch.randn(dim) * 0.02)
+        if fusion == "sum":
+            # Plain elementwise sum; role vectors tag which audio is which.
+            self.role_user = nn.Parameter(torch.randn(dim) * 0.02)
+            self.role_asst = nn.Parameter(torch.randn(dim) * 0.02)
+        elif fusion == "learned":
+            # Learned projection of [text ; user_audio ; asst_audio] -> dim.
+            # Identity-init on the text slice, ZERO on the audio slices, so
+            # at init the input is exactly clean text (Qwen's pretrained
+            # weights work perfectly) and audio is folded in gradually as
+            # training learns — a cleaner start than text + random noise.
+            # The concat-slot position also tags role, so no role vectors.
+            self.fuse_proj = nn.Linear(3 * dim, dim, bias=False)
+            with torch.no_grad():
+                self.fuse_proj.weight.zero_()
+                self.fuse_proj.weight[:, :dim] = torch.eye(dim)
+        else:
+            raise ValueError(f"unknown fusion: {fusion}")
         # New audio-output head (TML-faithful continuous mel).
         self.flow_head = FlowHead(dim, n_mels=n_channels)
 
@@ -86,9 +102,12 @@ class DMelLM_v20(nn.Module):
         """user_codes/asst_codes: [B,T,n_channels] int64.
         asst_text: [B,T] Qwen BPE token ids. Returns (hidden, past)."""
         text_emb = self.qwen.get_input_embeddings()(asst_text)  # [B,T,dim]
-        x = (text_emb
-             + self.frame_emb_user(user_codes) + self.role_user
-             + self.frame_emb_asst(asst_codes) + self.role_asst)
+        fu = self.frame_emb_user(user_codes)
+        fa = self.frame_emb_asst(asst_codes)
+        if self.fusion == "sum":
+            x = text_emb + fu + self.role_user + fa + self.role_asst
+        else:  # learned projection of the concatenation
+            x = self.fuse_proj(torch.cat([text_emb, fu, fa], dim=-1))
         out = self.qwen.model(inputs_embeds=x, past_key_values=past_key_values,
                               use_cache=use_cache)
         return out.last_hidden_state, out.past_key_values
@@ -150,19 +169,27 @@ def fill_buffer(cfg, dmel_cfg, device):
 def main():
     device = "cuda"
     stage = 1
+    fusion = "sum"
     for a in sys.argv[1:]:
         if a.startswith("stage="):
             stage = int(a.split("=")[1])
+        elif a.startswith("fusion="):
+            fusion = a.split("=")[1]
     cfg = TrainV20Config()
+    # learned-fusion runs get their own checkpoint dir so they don't clash
+    # with the plain-sum v20 checkpoints.
+    if fusion == "learned":
+        cfg.ckpt_dir = "checkpoints/dmel_lm_v20_learned"
     dmel_cfg = DMelConfig.hifigan_compatible()
     _, pad_id = get_tokenizer()
-    print(f"[v20] stage={stage}  pad_id={pad_id}  cfg={cfg}", flush=True)
+    print(f"[v20] stage={stage}  fusion={fusion}  pad_id={pad_id}  cfg={cfg}",
+          flush=True)
     torch.manual_seed(0)
 
     ua, aa, ac, at = fill_buffer(cfg, dmel_cfg, device)
     n_buffer = ua.size(0)
 
-    model = DMelLM_v20(text_pad_id=pad_id).to(device).bfloat16()
+    model = DMelLM_v20(text_pad_id=pad_id, fusion=fusion).to(device).bfloat16()
     if stage == 1:
         model.freeze_backbone(True)
         lr = cfg.lr
@@ -228,7 +255,7 @@ def main():
     ckpt_path = os.path.join(cfg.ckpt_dir, f"ckpt_stage{stage}.pt")
     torch.save({"model": model.state_dict(), "cfg": asdict(cfg),
                 "dmel_cfg": asdict(dmel_cfg), "log": log, "stage": stage,
-                "text_pad_id": pad_id}, ckpt_path)
+                "text_pad_id": pad_id, "fusion": fusion}, ckpt_path)
     print(f"[v20] saved {ckpt_path}", flush=True)
     with open(os.path.join(cfg.ckpt_dir, f"log_stage{stage}.json"), "w") as f:
         json.dump(log, f, indent=2)
