@@ -44,8 +44,8 @@ from concurrent.futures import ThreadPoolExecutor
 # RPM is the real constraint (NVIDIA NIM free tier ~40/min), so each request
 # asks for MANY dialogues and we parse whatever fits before the token cap.
 # Truncation is fine — _parse_multi drops any incomplete trailing dialogue.
-DIALOGUES_PER_REQUEST = 50    # ask big; actual yield is token-cap limited
-MAX_TOKENS = 8192             # high cap so one request yields many dialogues
+DIALOGUES_PER_REQUEST = 50    # big batch — few-shot examples keep turns long
+MAX_TOKENS = 16384            # room for many full 6-12 turn dialogues
 RPM_LIMIT = 37                # stay safely under NVIDIA NIM's ~40 req/min
 
 # --- Provider config -------------------------------------------------------
@@ -121,12 +121,48 @@ SYSTEM_PROMPT = (
     "names — just what is said."
 )
 
-MULTI_PROMPT_TEMPLATE = """Write {k} short, DISTINCT spoken conversations between two people. Use a DIFFERENT everyday scenario for each — vary them widely. Examples of the kind of range to cover: {scenarios}.
+# Few-shot anchor: concrete examples of the EXACT length/format/style we
+# want. Without these, asking for many dialogues at once makes the model
+# rush and emit 4-turn stubs; the examples hold it to proper 6-12 turns
+# even in a big batch. Input tokens are ~free against our RPM constraint.
+FEWSHOT_EXAMPLES = """A: Morning! What can I get started for you?
+B: Just a large coffee, room for milk.
+A: Sure thing. Anything to eat with that?
+B: Maybe one of those blueberry muffins.
+A: Good choice, they're fresh out of the oven.
+B: Oh perfect. How much all together?
+A: That'll be six fifty.
+B: Here you go. Keep the change.
+---
+A: Hey, I noticed you've been doing a lot of work on the yard.
+B: Yeah, finally getting around to it. The weeds were taking over.
+A: It looks great. What did you plant along the fence?
+B: Some lavender and a few rose bushes.
+A: Nice. My wife's been wanting to start a garden too.
+B: Happy to give her some tips if she wants.
+A: She'd love that. I'll send her over this weekend.
+B: Sounds good, I'm usually out there in the mornings.
+---
+A: Thanks for calling support, what seems to be the problem?
+B: My laptop won't turn on at all. No lights, nothing.
+A: Okay, is it plugged into a working outlet?
+B: Yeah, I tried two different outlets already.
+A: Can you try holding the power button for thirty seconds?
+B: Okay, holding it now... still nothing.
+A: Alright, it might be the battery. When did you last replace it?
+B: Honestly, never. I've had it about four years.
+A: That's likely the issue. Let's get you scheduled for a replacement."""
+
+MULTI_PROMPT_TEMPLATE = """Here are three examples of the EXACT style, length, and format I want:
+
+{examples}
+
+Now write {k} NEW, DISTINCT spoken conversations just like those — same format, same natural style, same length. Use a DIFFERENT everyday scenario for each; vary them widely. Examples of the kind of range to cover: {scenarios}.
 
 Rules for EACH conversation:
-- 6 to 12 turns, strictly alternating speakers.
+- 6 to 12 turns, strictly alternating speakers — do NOT write short 4-turn stubs.
 - Each line starts with "A:" or "B:" and contains ONLY spoken words.
-- Short, natural, conversational turns (most 5-20 words). Use contractions.
+- Natural, conversational turns (most 5-20 words). Use contractions.
 - No narration, no names, no descriptions, no emojis.
 
 Separate the {k} conversations with a line containing only "---".
@@ -327,7 +363,8 @@ def _gen_batch(endpoints: list[tuple], req_idx: int, k: int,
     msgs = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user",
-         "content": MULTI_PROMPT_TEMPLATE.format(k=k, scenarios=scenarios)},
+         "content": MULTI_PROMPT_TEMPLATE.format(
+             k=k, scenarios=scenarios, examples=FEWSHOT_EXAMPLES)},
     ]
     for attempt in range(max_retries):
         name, url, key, model = rng.choice(endpoints)
