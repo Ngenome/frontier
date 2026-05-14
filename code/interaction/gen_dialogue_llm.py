@@ -44,8 +44,8 @@ from concurrent.futures import ThreadPoolExecutor
 # RPM is the real constraint (NVIDIA NIM free tier ~40/min), so each request
 # asks for MANY dialogues and we parse whatever fits before the token cap.
 # Truncation is fine — _parse_multi drops any incomplete trailing dialogue.
-DIALOGUES_PER_REQUEST = 50    # big batch — few-shot examples keep turns long
-MAX_TOKENS = 16384            # room for many full 6-12 turn dialogues
+DIALOGUES_PER_REQUEST = 25    # fewer per request: long dialogues need token room
+MAX_TOKENS = 16384            # ~25 long (14-24 turn) dialogues fit in this
 RPM_LIMIT = 37                # stay safely under NVIDIA NIM's ~40 req/min
 
 # --- Provider config -------------------------------------------------------
@@ -121,46 +121,55 @@ SYSTEM_PROMPT = (
     "names — just what is said."
 )
 
-# Few-shot anchor: concrete examples of the EXACT length/format/style we
-# want. Without these, asking for many dialogues at once makes the model
-# rush and emit 4-turn stubs; the examples hold it to proper 6-12 turns
-# even in a big batch. Input tokens are ~free against our RPM constraint.
-FEWSHOT_EXAMPLES = """A: Morning! What can I get started for you?
-B: Just a large coffee, room for milk.
-A: Sure thing. Anything to eat with that?
-B: Maybe one of those blueberry muffins.
-A: Good choice, they're fresh out of the oven.
-B: Oh perfect. How much all together?
-A: That'll be six fifty.
-B: Here you go. Keep the change.
+# Few-shot anchor: LONG example dialogues. The model needs to learn
+# coherence over many turns, so the data must be long — and the model
+# rushes to short stubs unless the examples it's shown are themselves
+# long. These are ~16-18 turns; the prompt asks for the same.
+# Input tokens are ~free against our RPM constraint.
+FEWSHOT_EXAMPLES = """A: Hi, are you here for the apartment viewing?
+B: Yes, I am. Thanks for meeting me on short notice.
+A: No problem at all. Come on in, let me show you around.
+B: It's brighter than I expected from the photos.
+A: The big windows face east, so you get good morning light.
+B: That's nice. How old is the building?
+A: About fifteen years. The plumbing and wiring were redone five years ago.
+B: Good to know. Is there any storage space?
+A: There's a closet in the hallway and a unit in the basement.
+B: And what about parking?
+A: One assigned spot in the garage comes with the unit.
+B: What's the noise like? I work from home.
+A: It's a quiet building, mostly professionals and a few retirees.
+B: That sounds ideal. When would it be available?
+A: The first of next month. The current tenant already moved out.
+B: What would I need to do to apply?
+A: Fill out the form and we'll run a credit check. A few days.
+B: I'll get started on that tonight. Thanks for the tour.
 ---
-A: Hey, I noticed you've been doing a lot of work on the yard.
-B: Yeah, finally getting around to it. The weeds were taking over.
-A: It looks great. What did you plant along the fence?
-B: Some lavender and a few rose bushes.
-A: Nice. My wife's been wanting to start a garden too.
-B: Happy to give her some tips if she wants.
-A: She'd love that. I'll send her over this weekend.
-B: Sounds good, I'm usually out there in the mornings.
----
-A: Thanks for calling support, what seems to be the problem?
-B: My laptop won't turn on at all. No lights, nothing.
-A: Okay, is it plugged into a working outlet?
-B: Yeah, I tried two different outlets already.
-A: Can you try holding the power button for thirty seconds?
-B: Okay, holding it now... still nothing.
-A: Alright, it might be the battery. When did you last replace it?
-B: Honestly, never. I've had it about four years.
-A: That's likely the issue. Let's get you scheduled for a replacement."""
+A: So are we actually doing this trip or not?
+B: I want to, I just don't know if I can afford it right now.
+A: How short are you?
+B: Maybe a couple hundred. Flights went up since we last looked.
+A: What if we drove instead? Split the gas, it'd be way cheaper.
+B: That's a twelve-hour drive though.
+A: We could split it over two days, stop somewhere halfway.
+B: Okay, that's actually not a bad idea. Where would we stop?
+A: There's that town with the hot springs, about six hours in.
+B: Oh, I've always wanted to go there. I'm warming up to this.
+A: And if we drive we can bring more stuff, not worry about baggage.
+B: True. Let me look at my budget again tonight.
+A: No pressure, but I need to know by the weekend to book the cabin.
+B: I'll text you tomorrow. I think I can make the driving version work.
+A: Awesome. This is going to be a good one.
+B: It better be, after all this planning."""
 
-MULTI_PROMPT_TEMPLATE = """Here are three examples of the EXACT style, length, and format I want:
+MULTI_PROMPT_TEMPLATE = """Here are two examples of the EXACT style, length, and format I want:
 
 {examples}
 
-Now write {k} NEW, DISTINCT spoken conversations just like those — same format, same natural style, same length. Use a DIFFERENT everyday scenario for each; vary them widely. Examples of the kind of range to cover: {scenarios}.
+Now write {k} NEW, DISTINCT spoken conversations just like those — same format, same natural style, and importantly the SAME LENGTH. Use a DIFFERENT everyday scenario for each; vary them widely. Examples of the kind of range to cover: {scenarios}.
 
 Rules for EACH conversation:
-- 6 to 12 turns, strictly alternating speakers — do NOT write short 4-turn stubs.
+- LONG conversations: 14 to 24 turns, strictly alternating speakers. This is critical — do NOT write short exchanges. Each conversation should develop, with follow-up questions and a natural arc.
 - Each line starts with "A:" or "B:" and contains ONLY spoken words.
 - Natural, conversational turns (most 5-20 words). Use contractions.
 - No narration, no names, no descriptions, no emojis.
@@ -329,8 +338,10 @@ def _probe_endpoints(endpoints: list[tuple], n_threads: int = 5) -> list[tuple]:
 
 
 # --- Parsing ---------------------------------------------------------------
-def _parse_dialogue(text: str, min_turns: int = 4, max_turns: int = 14) -> list[str]:
-    """Extract alternating A:/B: lines from one conversation chunk."""
+def _parse_dialogue(text: str, min_turns: int = 6, max_turns: int = 36) -> list[str]:
+    """Extract alternating A:/B: lines from one conversation chunk.
+    max_turns is generous — we WANT long dialogues for long-range
+    coherence training; the old cap of 14 would have rejected them."""
     utts = []
     for raw in text.splitlines():
         line = raw.strip()
