@@ -31,6 +31,8 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
 | v13 | 215M + text head | 16384 aligned win | 26.32% | 84.14% | 96.61% | Inner monologue scales (vs v7: 20.87%) but still loses to audio-only — text head costs audio capacity at our scale |
 | v14 | 215M + hMLP visual | LRS3 385 valid clips | implausible | implausible | implausible | Multimodal plumbing works end-to-end; eval untrustworthy — LRS3-test too small (385 valid clips all consumed in training) |
 | v15 | 95M dual-stream | 500 synth dialogues | 39.3% (speech) | 91.2% (speech) | — | **Turn-taking works**: 100% teacher-forced, 99% autoregressive on transition windows. Real dialogue data succeeds where v5's fake paired clips failed. |
+| v16 | 215M dual-stream | 3000 synth dialogues | **44.9% (speech)** | **95.1% (speech)** | — | Scaled dialogue: content quality up (+5.6pp top-1, beats v11's audio-only 41%), turn-taking 99.9%, autoregressive robustness 89-94% (vs v15's 72-79%) |
+| v17 | 215M + flow head | clean.360 16k win | flow_loss 0.12 | — | — | TML-faithful output: continuous mel via flow matching instead of discrete depth head. Generation pipeline works end-to-end. |
 
 ## What worked
 
@@ -98,6 +100,21 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
     - **This is what v5 failed at.** v5 used fake paired LibriTTS clips + a sentinel turn-boundary frame — the model ignored it (paired t = 0.08). The fix was *data*: genuine conversational structure, not architecture.
     - Exposure bias caveat: autoregressive generation drifts on monologue windows (continuous speech) — teacher-forced eval overstates monologue stability.
     - The synthetic-dialogue pipeline (Kokoro is fast: 500 dialogues in 219s) makes dialogue data a non-bottleneck.
+
+12. **Dialogue scaling helps both content and robustness** (cycle 175)
+    - v16 (215M, 3000 dialogues — 6× v15's data, 2.3× params): B-speech top-1 39.3% → 44.9% (now beats v11's audio-only 41% — two streams of context > one).
+    - Autoregressive turn-taking robustness: v15's 72-79% on 12-59s sequences → v16's 89-94% on 14-27s. Scaling reduced exposure-bias drift.
+    - Voice identity holds: the role embeddings keep the assistant in its assigned voice (user-verified by ear).
+
+13. **Flow-head output — TML-faithful** (cycles 174, 176)
+    - TML uses dMel discrete tokens for INPUT but a *flow head* (Lipman 2022) for continuous mel OUTPUT. v1-v16 used a Moshi-style discrete depth head — a real divergence.
+    - Built `flow_head.py` (conditional OT flow matching, 1.07M params) and v17 = v11's exact backbone with flow head swapped in. One-variable test.
+    - Generation pipeline works end-to-end: backbone → flow_head.sample (8 ODE steps) → continuous mel → HiFi-GAN.
+    - flow_loss (velocity MSE) plateaus at 0.12 — not comparable to discrete CE; quality is an ear test (discrete v11_FIXED vs continuous v17_flowhead).
+
+## Status: all TML components built
+
+Every architectural piece from the TML-Interaction blog is now implemented and tested at small scale: dMel encoder-free input, 200ms micro-turn streaming, persistent KV, **both** discrete depth-head and flow-head output, hMLP visual stem, dual-stream dialogue with turn-taking. The honest remaining gap is intelligibility — a data-scale problem (~500 hrs needed; we trained on 12-50 hrs), not an architecture problem. The unified single-model stack (text + audio + video + dialogue together) has each piece validated alone but never combined.
 
 ## What didn't work
 
