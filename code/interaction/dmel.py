@@ -136,6 +136,25 @@ class DMel:
         # Transpose to [B, frames, n_mels] for downstream consumption.
         return codes.transpose(1, 2).contiguous()
 
+    def encode_continuous(self, waveform: torch.Tensor):
+        """Like encode() but also returns the CONTINUOUS normalized log-mel
+        (pre-quantization), in [0, 1]. Used as the target for flow-matching
+        output heads (TML-style continuous audio output).
+
+        Returns (codes [B, frames, n_mels] int64, cont [B, frames, n_mels] float).
+        """
+        if waveform.dim() == 1:
+            waveform = waveform.unsqueeze(0)
+        waveform = waveform.to(self.device)
+        mel = self._mel_extractor(waveform)
+        log_mel = 10.0 * torch.log10(mel.clamp_min(1e-10))
+        normed = (log_mel - self.cfg.db_min) / (self.cfg.db_max - self.cfg.db_min)
+        normed = normed.clamp(0.0, 1.0)
+        codes = (normed * (self.cfg.n_bins - 1)).round().long()
+        codes = codes.transpose(1, 2).contiguous()
+        cont = normed.transpose(1, 2).contiguous()  # [B, frames, n_mels] in [0,1]
+        return codes, cont
+
     def decode(self, codes: torch.Tensor, n_iter: int = 32) -> torch.Tensor:
         """dMel codes → reconstructed waveform via Griffin-Lim.
 
