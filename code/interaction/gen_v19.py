@@ -8,8 +8,12 @@ feedback vs WITHOUT ("notext"):
   - if v19 still degrades only with text feedback on, the wall persists
   - if v19 holds up with text feedback on, data scale fixed it
 
+The held-out data is a SEPARATE dir synthesized from DailyDialog's
+`validation` split — the model never saw it (the train buffer ate the
+entire train-split corpus, so there's no in-dir holdout left).
+
 Usage:
-  python gen_v19.py [out_dir] [notext]
+  python gen_v19.py [out_dir] [notext] [heldout_dir]
 """
 import os
 import sys
@@ -33,6 +37,10 @@ def main():
     out_dir = sys.argv[1] if len(sys.argv) > 1 else "checkpoints/dmel_lm_v19/audio"
     os.makedirs(out_dir, exist_ok=True)
     text_feedback = "notext" not in sys.argv
+    heldout_dir = "data/synth_dialogue_heldout"
+    for a in sys.argv[1:]:
+        if a not in ("notext",) and a != out_dir and os.path.isdir(a):
+            heldout_dir = a
 
     ck = torch.load(CKPT, map_location=device, weights_only=False)
     cfg = ck["cfg"]
@@ -43,24 +51,24 @@ def main():
     model.eval()
     voc = load_hifigan(device)
 
-    # Held-out window: beyond the training buffer.
-    n_train = cfg["n_buffer"]
-    it = dialogue_text_iterator(window_frames=cfg["window"], device=device, dmel_cfg=dmel_cfg)
+    # Held-out window: from a SEPARATE dir (DailyDialog validation split).
+    # The whole dir is unseen, so just take the first turn-balanced window.
+    it = dialogue_text_iterator(data_dir=heldout_dir, window_frames=cfg["window"],
+                                device=device, dmel_cfg=dmel_cfg)
     user_codes = asst_gt = asst_text_gt = None
     for i, (u, a, c, txt) in enumerate(it):
-        if i < n_train:
-            continue
         a_act = (u.float().mean(-1) > 25).float().mean().item()
         b_act = (a.float().mean(-1) > 25).float().mean().item()
         if 0.25 < a_act < 0.75 and 0.25 < b_act < 0.75:
             user_codes, asst_gt, asst_text_gt = u, a, txt
             break
-        if i > n_train + 300:
+        if i > 300:
             user_codes, asst_gt, asst_text_gt = u, a, txt
             break
     if user_codes is None:
-        print("[gen-v19] no held-out window", flush=True)
+        print(f"[gen-v19] no held-out window in {heldout_dir}", flush=True)
         return
+    print(f"[gen-v19] held-out window from {heldout_dir}", flush=True)
 
     print(f"[gen-v19] generating {user_codes.shape[0]} frames  "
           f"text_feedback={text_feedback}", flush=True)

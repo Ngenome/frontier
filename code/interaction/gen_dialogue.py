@@ -31,13 +31,15 @@ GAP_S = 0.3  # silence gap between turns
 
 
 def build_dialogues(max_dialogues: int, min_turns: int = 4, max_turns: int = 12,
-                    skip: int = 0):
+                    skip: int = 0, split: str = "train"):
     """Group DailyDialog utterances into conversations.
 
     skip: number of qualifying dialogues to skip before collecting (lets
-    us generate a disjoint extension beyond an earlier run)."""
+    us generate a disjoint extension beyond an earlier run).
+    split: DailyDialog split — "train" for the corpus, "validation"/"test"
+    for genuinely held-out eval data the model never trained on."""
     from datasets import load_dataset
-    ds = load_dataset("benjaminbeilharz/better_daily_dialog", split="train",
+    ds = load_dataset("benjaminbeilharz/better_daily_dialog", split=split,
                       streaming=True)
     current_id = None
     current = []

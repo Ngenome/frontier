@@ -6,13 +6,16 @@ because 12288 buffer windows was too few relative to text-head capacity.
 A memorized text head emits degenerate tokens that, fed back through
 text_emb during autoregressive generation, poison the audio prediction.
 
-v19 is the data-scale test of that hypothesis: IDENTICAL model and
-training budget to v18b, but the buffer is 4x larger (49152 windows),
-drawn from ~9k disfluency-enriched dialogues instead of ~3k clean ones.
-If the wall was data starvation, the text head should now generalize
-instead of memorize, and autoregressive generation should hold up.
+v19 is the data-scale test of that hypothesis: IDENTICAL model and step
+budget to v18b, but the buffer now holds the ENTIRE 9075-dialogue clean
+corpus (~88k windows, vs v18b's 12288) — every unique window, no
+repeated-subset. If the wall was data starvation, the text head should
+now generalize instead of memorize, and autoregressive generation
+should hold up.
 
-Everything else is held fixed for a clean ablation against v18b.
+Batch size stays at 16: v12 already showed bigger batches widen the
+generalization gap at this scale, which is the opposite of what we want
+against memorization.
 """
 from __future__ import annotations
 
@@ -36,8 +39,8 @@ class TrainV19Config:
     n_heads: int = 16
     window: int = 200
     batch_size: int = 16
-    n_buffer: int = 49152          # 4x v18b — leverage the enlarged corpus
-    n_steps: int = 20000           # same budget as v18b for a clean compare
+    n_buffer: int = 90000          # > total available — loads the ENTIRE corpus
+    n_steps: int = 20000           # same step budget; more buffer => fewer repeats
     lr: float = 3e-4
     warmup_steps: int = 1200
     weight_decay: float = 0.1
