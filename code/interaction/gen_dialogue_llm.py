@@ -265,12 +265,15 @@ def _save_cached_endpoints(endpoints: list[tuple]) -> None:
 
 # --- LLM calls -------------------------------------------------------------
 def _call_llm(url: str, api_key: str, model: str, messages: list,
-              max_tokens: int = MAX_TOKENS, timeout: float = 300.0) -> str:
-    """Streaming chat completion. Big requests (many dialogues) are slow to
-    generate; streaming consumes tokens as they arrive instead of blocking
-    on one huge response, and truncation is naturally handled — whatever
-    streamed before the cut is still parsed. reasoning_content (from
-    reasoning models) is ignored; we only keep the spoken content."""
+              max_tokens: int = MAX_TOKENS, timeout: float = 90.0,
+              deadline: float = 75.0) -> str:
+    """Streaming chat completion, hard-bounded two ways:
+      - socket `timeout`: fires if NO bytes arrive for that long (true hang)
+      - `deadline`: wall-clock cap on the whole stream (slow trickle)
+    A request that hits either just returns what streamed so far —
+    _parse_multi is truncation-tolerant. Without these bounds a hung
+    stream × retries could grind for ~20 min (observed). reasoning_content
+    from reasoning models is ignored; we keep only spoken content."""
     body = json.dumps({
         "model": model,
         "messages": messages,
@@ -282,8 +285,11 @@ def _call_llm(url: str, api_key: str, model: str, messages: list,
     req.add_header("Authorization", f"Bearer {api_key}")
     req.add_header("Content-Type", "application/json")
     parts = []
+    start = time.time()
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         for raw in resp:
+            if time.time() - start > deadline:
+                break  # slow-trickle cap — return partial, parser handles it
             line = raw.decode("utf-8", "ignore").strip()
             if not line.startswith("data:"):
                 continue
@@ -361,8 +367,9 @@ def _parse_multi(text: str) -> list[list[str]]:
 
 # --- Generation ------------------------------------------------------------
 def _gen_batch(endpoints: list[tuple], req_idx: int, k: int,
-               limiter: _RateLimiter, max_retries: int = 4) -> list[list[str]]:
-    """One request → up to k dialogues. Retries on a different endpoint."""
+               limiter: _RateLimiter, max_retries: int = 2) -> list[list[str]]:
+    """One request → up to k dialogues. Retries on a different endpoint.
+    With _call_llm hard-bounded at ~90s, 2 retries caps a batch at ~3min."""
     rng = random.Random(req_idx)
     scenarios = ", ".join(rng.sample(SCENARIOS, min(6, len(SCENARIOS))))
     msgs = [
