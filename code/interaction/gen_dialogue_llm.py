@@ -114,18 +114,11 @@ SCENARIOS = [
     "a manager giving an employee feedback in a one-on-one",
 ]
 
-SYSTEM_PROMPT = (
-    "You write natural, realistic two-person spoken dialogue for speech "
-    "training data. It must sound like real people talking — contractions, "
-    "short turns, natural rhythm. No narration, no stage directions, no "
-    "names — just what is said."
-)
-
 # Few-shot anchor: LONG example dialogues. The model needs to learn
 # coherence over many turns, so the data must be long — and the model
 # rushes to short stubs unless the examples it's shown are themselves
-# long. These are ~16-18 turns; the prompt asks for the same.
-# Input tokens are ~free against our RPM constraint.
+# long. These are ~16-18 turns; the prompt asks for the same. They live
+# in the SYSTEM prompt (below) — constant task spec, not per-request ask.
 FEWSHOT_EXAMPLES = """A: Hi, are you here for the apartment viewing?
 B: Yes, I am. Thanks for meeting me on short notice.
 A: No problem at all. Come on in, let me show you around.
@@ -162,17 +155,18 @@ B: I'll text you tomorrow. I think I can make the driving version work.
 A: Awesome. This is going to be a good one.
 B: It better be, after all this planning."""
 
-MULTI_PROMPT_TEMPLATE = """Here are two examples of the EXACT style, length, and format I want:
+# System prompt = constant task spec + the few-shot examples baked in.
+# Identical on every request, so it's a stable cacheable prefix; only the
+# user message (k, scenarios) varies.
+SYSTEM_PROMPT = """You write natural, realistic two-person spoken dialogue for speech training data. It must sound like real people talking — contractions, natural rhythm, follow-up questions — and each conversation should develop over many turns with a real arc.
 
-{examples}
+Here are two examples of the EXACT style, length, and format required:
 
-Now write {k} NEW, DISTINCT spoken conversations just like those — same format, same natural style, and importantly the SAME LENGTH. Use a DIFFERENT everyday scenario for each; vary them widely. Examples of the kind of range to cover: {scenarios}.
+""" + FEWSHOT_EXAMPLES + """
 
-Rules for EACH conversation:
-- LONG conversations: 14 to 24 turns, strictly alternating speakers. This is critical — do NOT write short exchanges. Each conversation should develop, with follow-up questions and a natural arc.
-- Each line starts with "A:" or "B:" and contains ONLY spoken words.
-- Natural, conversational turns (most 5-20 words). Use contractions.
-- No narration, no names, no descriptions, no emojis.
+Every conversation you produce must match those examples: the same "A:"/"B:" line format (one spoken line per turn, strictly alternating), the same natural style, and the same LENGTH — 14 to 24 turns. Never write short exchanges. No narration, no stage directions, no names, no emojis — only spoken words."""
+
+MULTI_PROMPT_TEMPLATE = """Write {k} NEW, DISTINCT spoken conversations following the format, style, and length from your instructions (14-24 turns each, A:/B: alternating). Use a DIFFERENT everyday scenario for each; vary them widely. Scenario ideas to draw from: {scenarios}.
 
 Separate the {k} conversations with a line containing only "---".
 Output ONLY the conversations and separators, nothing else."""
@@ -374,8 +368,7 @@ def _gen_batch(endpoints: list[tuple], req_idx: int, k: int,
     msgs = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user",
-         "content": MULTI_PROMPT_TEMPLATE.format(
-             k=k, scenarios=scenarios, examples=FEWSHOT_EXAMPLES)},
+         "content": MULTI_PROMPT_TEMPLATE.format(k=k, scenarios=scenarios)},
     ]
     for attempt in range(max_retries):
         name, url, key, model = rng.choice(endpoints)
