@@ -51,8 +51,8 @@ def synth_chatterbox():
             def get_watermark(self, *a, **kw): return None
         perth.PerthImplicitWatermarker = _Noop
     import torch
-    from chatterbox.tts import ChatterboxTTS
-    model = ChatterboxTTS.from_pretrained(device="cuda")
+    from chatterbox.tts_turbo import ChatterboxTurboTTS
+    model = ChatterboxTurboTTS.from_pretrained(device="cuda")
     segs = []
     for i, line in enumerate(DIALOGUE):
         wav = model.generate(line)  # chatterbox renders [laugh] etc.
