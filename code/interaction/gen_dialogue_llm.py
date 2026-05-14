@@ -20,7 +20,10 @@ API keys come from ENV VARS or a gitignored .env (KEY=value lines):
     NVIDIA_API_KEY       (https://build.nvidia.com)
 
 Usage:
-  python gen_dialogue_llm.py <n_dialogues> <out_json> [n_threads]
+  python gen_dialogue_llm.py <n_dialogues> <out_json> [n_threads] [reprobe]
+
+The startup probe (which models actually work) is cached for 12h; pass
+'reprobe' to force a refresh.
 
 Stdlib only (urllib) — no dependency on `requests`, runs anywhere.
 """
@@ -184,6 +187,43 @@ def _endpoints() -> list[tuple]:
     return out
 
 
+# Probing 19 models with slow cold-starts is a 2-4 min tax; cache the
+# survivors so only a stale/missing cache triggers a re-probe. Keys are
+# NEVER cached — only (name, url, model); the key is re-attached from env.
+_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           ".llm_models_cache.json")
+_CACHE_MAX_AGE = 12 * 3600  # seconds
+
+
+def _load_cached_endpoints() -> list[tuple] | None:
+    if not os.path.isfile(_CACHE_PATH):
+        return None
+    if time.time() - os.path.getmtime(_CACHE_PATH) > _CACHE_MAX_AGE:
+        return None
+    try:
+        with open(_CACHE_PATH) as f:
+            rows = json.load(f)["endpoints"]
+    except Exception:
+        return None
+    # Re-attach keys from env; drop any whose provider key is now missing.
+    env_for = {name: env for name, _, env, _ in PROVIDER_SPECS}
+    out = []
+    for name, url, model in rows:
+        key = os.environ.get(env_for.get(name, ""))
+        if key:
+            out.append((name, url, key, model))
+    return out or None
+
+
+def _save_cached_endpoints(endpoints: list[tuple]) -> None:
+    rows = [[name, url, model] for name, url, _, model in endpoints]
+    try:
+        with open(_CACHE_PATH, "w") as f:
+            json.dump({"probed_at": time.time(), "endpoints": rows}, f, indent=1)
+    except Exception:
+        pass
+
+
 # --- LLM calls -------------------------------------------------------------
 def _call_llm(url: str, api_key: str, model: str, messages: list,
               max_tokens: int = MAX_TOKENS, timeout: float = 300.0) -> str:
@@ -318,13 +358,21 @@ def main():
               "NVIDIA_API_KEY (env var or a .env file).", flush=True)
         sys.exit(1)
 
-    print(f"[llm] probing {len(endpoints)} candidate endpoints...", flush=True)
-    endpoints = _probe_endpoints(endpoints)
-    if not endpoints:
-        print("[llm] no working endpoints — check model slugs in "
-              "PROVIDER_SPECS against each provider's current free models.",
-              flush=True)
-        sys.exit(1)
+    reprobe = "reprobe" in sys.argv
+    cached = None if reprobe else _load_cached_endpoints()
+    if cached:
+        endpoints = cached
+        print(f"[llm] using {len(endpoints)} cached working endpoints "
+              f"(pass 'reprobe' to refresh)", flush=True)
+    else:
+        print(f"[llm] probing {len(endpoints)} candidate endpoints...", flush=True)
+        endpoints = _probe_endpoints(endpoints)
+        if not endpoints:
+            print("[llm] no working endpoints — check model slugs in "
+                  "PROVIDER_SPECS against each provider's current free models.",
+                  flush=True)
+            sys.exit(1)
+        _save_cached_endpoints(endpoints)
 
     n_requests = (n_dialogues + DIALOGUES_PER_REQUEST - 1) // DIALOGUES_PER_REQUEST
     providers = sorted({e[0] for e in endpoints})

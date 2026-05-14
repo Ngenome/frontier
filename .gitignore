@@ -10,3 +10,4 @@ __pycache__/
 .frontier_secrets
 *.key
 secrets/
+.llm_models_cache.json
