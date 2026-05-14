@@ -434,6 +434,19 @@ def main():
           f"{n_requests} requests x {DIALOGUES_PER_REQUEST} dialogues "
           f"(rate limit {RPM_LIMIT}/min, {n_threads} threads)", flush=True)
 
+    os.makedirs(os.path.dirname(out_json) or ".", exist_ok=True)
+
+    def _save(dlgs):
+        """Atomic incremental checkpoint — write to a temp file then rename,
+        so a crash mid-write can't corrupt the output, and a crash/kill at
+        any point keeps everything generated so far. A long run must never
+        be all-or-nothing."""
+        tmp = out_json + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump({"source": "llm", "dialogues": dlgs[:n_dialogues]}, f,
+                      indent=1)
+        os.replace(tmp, out_json)
+
     limiter = _RateLimiter(RPM_LIMIT)
     t0 = time.time()
     dialogues = []
@@ -446,11 +459,10 @@ def main():
                 print(f"[llm]   {i+1}/{n_requests} requests, "
                       f"{len(dialogues)} dialogues ({time.time()-t0:.0f}s)",
                       flush=True)
+                _save(dialogues)  # crash-safe checkpoint every 5 requests
 
     dialogues = dialogues[:n_dialogues]
-    os.makedirs(os.path.dirname(out_json) or ".", exist_ok=True)
-    with open(out_json, "w") as f:
-        json.dump({"source": "llm", "dialogues": dialogues}, f, indent=1)
+    _save(dialogues)
     turns = sum(len(d) for d in dialogues)
     print(f"[llm] done: {len(dialogues)} dialogues, {turns} turns, "
           f"{time.time()-t0:.0f}s -> {out_json}", flush=True)
