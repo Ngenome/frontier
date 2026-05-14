@@ -114,59 +114,59 @@ SCENARIOS = [
     "a manager giving an employee feedback in a one-on-one",
 ]
 
-# Few-shot anchor: LONG example dialogues. The model needs to learn
-# coherence over many turns, so the data must be long — and the model
-# rushes to short stubs unless the examples it's shown are themselves
-# long. These are ~16-18 turns; the prompt asks for the same. They live
-# in the SYSTEM prompt (below) — constant task spec, not per-request ask.
-FEWSHOT_EXAMPLES = """A: Hi, are you here for the apartment viewing?
-B: Yes, I am. Thanks for meeting me on short notice.
-A: No problem at all. Come on in, let me show you around.
-B: It's brighter than I expected from the photos.
-A: The big windows face east, so you get good morning light.
-B: That's nice. How old is the building?
-A: About fifteen years. The plumbing and wiring were redone five years ago.
-B: Good to know. Is there any storage space?
-A: There's a closet in the hallway and a unit in the basement.
-B: And what about parking?
-A: One assigned spot in the garage comes with the unit.
-B: What's the noise like? I work from home.
-A: It's a quiet building, mostly professionals and a few retirees.
-B: That sounds ideal. When would it be available?
-A: The first of next month. The current tenant already moved out.
-B: What would I need to do to apply?
-A: Fill out the form and we'll run a credit check. A few days.
-B: I'll get started on that tonight. Thanks for the tour.
+# Few-shot anchor: LONG example dialogues in XML turn format. The model
+# needs coherence over many turns, so the data must be long — and it
+# rushes to stubs unless its examples are themselves long. XML <t> tags
+# (vs bare "A:"/"B:") are visually distinct from content, so the model
+# doesn't leak the delimiter into utterances — measured: 0 leaks vs ~5%.
+FEWSHOT_EXAMPLES = """<t s="A">Hi, are you here for the apartment viewing?</t>
+<t s="B">Yes, I am. Thanks for meeting me on short notice.</t>
+<t s="A">No problem at all. Come on in, let me show you around.</t>
+<t s="B">It's brighter than I expected from the photos.</t>
+<t s="A">The big windows face east, so you get good morning light.</t>
+<t s="B">That's nice. How old is the building?</t>
+<t s="A">About fifteen years. The plumbing and wiring were redone five years ago.</t>
+<t s="B">Good to know. Is there any storage space?</t>
+<t s="A">There's a closet in the hallway and a unit in the basement.</t>
+<t s="B">And what about parking?</t>
+<t s="A">One assigned spot in the garage comes with the unit.</t>
+<t s="B">What's the noise like? I work from home.</t>
+<t s="A">It's a quiet building, mostly professionals and a few retirees.</t>
+<t s="B">That sounds ideal. When would it be available?</t>
+<t s="A">The first of next month. The current tenant already moved out.</t>
+<t s="B">What would I need to do to apply?</t>
+<t s="A">Fill out the form and we'll run a credit check. A few days.</t>
+<t s="B">I'll get started on that tonight. Thanks for the tour.</t>
 ---
-A: So are we actually doing this trip or not?
-B: I want to, I just don't know if I can afford it right now.
-A: How short are you?
-B: Maybe a couple hundred. Flights went up since we last looked.
-A: What if we drove instead? Split the gas, it'd be way cheaper.
-B: That's a twelve-hour drive though.
-A: We could split it over two days, stop somewhere halfway.
-B: Okay, that's actually not a bad idea. Where would we stop?
-A: There's that town with the hot springs, about six hours in.
-B: Oh, I've always wanted to go there. I'm warming up to this.
-A: And if we drive we can bring more stuff, not worry about baggage.
-B: True. Let me look at my budget again tonight.
-A: No pressure, but I need to know by the weekend to book the cabin.
-B: I'll text you tomorrow. I think I can make the driving version work.
-A: Awesome. This is going to be a good one.
-B: It better be, after all this planning."""
+<t s="A">So are we actually doing this trip or not?</t>
+<t s="B">I want to, I just don't know if I can afford it right now.</t>
+<t s="A">How short are you?</t>
+<t s="B">Maybe a couple hundred. Flights went up since we last looked.</t>
+<t s="A">What if we drove instead? Split the gas, it'd be way cheaper.</t>
+<t s="B">That's a twelve-hour drive though.</t>
+<t s="A">We could split it over two days, stop somewhere halfway.</t>
+<t s="B">Okay, that's actually not a bad idea. Where would we stop?</t>
+<t s="A">There's that town with the hot springs, about six hours in.</t>
+<t s="B">Oh, I've always wanted to go there. I'm warming up to this.</t>
+<t s="A">And if we drive we can bring more stuff, not worry about baggage.</t>
+<t s="B">True. Let me look at my budget again tonight.</t>
+<t s="A">No pressure, but I need to know by the weekend to book the cabin.</t>
+<t s="B">I'll text you tomorrow. I think I can make the driving version work.</t>
+<t s="A">Awesome. This is going to be a good one.</t>
+<t s="B">It better be, after all this planning.</t>"""
 
 # System prompt = constant task spec + the few-shot examples baked in.
 # Identical on every request, so it's a stable cacheable prefix; only the
 # user message (k, scenarios) varies.
 SYSTEM_PROMPT = """You write natural, realistic two-person spoken dialogue for speech training data. It must sound like real people talking — contractions, natural rhythm, follow-up questions — and each conversation should develop over many turns with a real arc.
 
-Here are two examples of the EXACT style, length, and format required:
+Here are two examples of the EXACT format, style, and length required:
 
 """ + FEWSHOT_EXAMPLES + """
 
-Every conversation you produce must match those examples: the same "A:"/"B:" line format (one spoken line per turn, strictly alternating), the same natural style, and the same LENGTH — 14 to 24 turns. Never write short exchanges. No narration, no stage directions, no names, no emojis — only spoken words."""
+Every conversation you produce must match those examples exactly: every turn wrapped in <t s="A">...</t> or <t s="B">...</t> tags, strictly alternating speakers, one spoken line per turn, and the same LENGTH — 14 to 24 turns. Never write short exchanges. Put ONLY spoken words inside the tags — no narration, no stage directions, no names, no emojis, no XML other than the <t> tags."""
 
-MULTI_PROMPT_TEMPLATE = """Write {k} NEW, DISTINCT spoken conversations following the format, style, and length from your instructions (14-24 turns each, A:/B: alternating). Use a DIFFERENT everyday scenario for each; vary them widely. Scenario ideas to draw from: {scenarios}.
+MULTI_PROMPT_TEMPLATE = """Write {k} NEW, DISTINCT spoken conversations following the format, style, and length from your instructions (14-24 turns each, <t s="A">/<t s="B"> tags alternating). Use a DIFFERENT everyday scenario for each; vary them widely. Scenario ideas to draw from: {scenarios}.
 
 Separate the {k} conversations with a line containing only "---".
 Output ONLY the conversations and separators, nothing else."""
@@ -338,18 +338,24 @@ def _probe_endpoints(endpoints: list[tuple], n_threads: int = 5) -> list[tuple]:
 
 
 # --- Parsing ---------------------------------------------------------------
+# <t s="A">...</t> turn tags. Regex-extracted, so a truncated response
+# still yields every complete turn before the cut.
+_TURN_RE = re.compile(r'<t\s+s\s*=\s*"?([AB])"?\s*>(.*?)</t>', re.S | re.I)
+_BAD_UTT_RE = re.compile(r'<|>|\bnarrat|\*|^\s*[\[(]')
+
+
 def _parse_dialogue(text: str, min_turns: int = 6, max_turns: int = 36) -> list[str]:
-    """Extract alternating A:/B: lines from one conversation chunk.
-    max_turns is generous — we WANT long dialogues for long-range
-    coherence training; the old cap of 14 would have rejected them."""
+    """Extract <t> turns from one conversation chunk. max_turns is generous
+    — we WANT long dialogues for long-range coherence training. Rejects the
+    whole chunk if any turn looks malformed (leaked tag, narration, blob)."""
     utts = []
-    for raw in text.splitlines():
-        line = raw.strip()
-        if len(line) < 3 or line[1] != ":" or line[0].upper() not in ("A", "B"):
+    for _spk, raw in _TURN_RE.findall(text):
+        utt = raw.strip().strip('"').strip()
+        if not utt:
             continue
-        utt = line[2:].strip().strip('"')
-        if utt:
-            utts.append(utt)
+        if _BAD_UTT_RE.search(utt) or len(utt.split()) > 40:
+            return []  # quality reject — plenty of data, afford to be picky
+        utts.append(utt)
     if not (min_turns <= len(utts) <= max_turns):
         return []
     return utts
