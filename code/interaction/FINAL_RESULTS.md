@@ -29,7 +29,8 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
 | v11 | 215M, clean.360 | **65536 win** | **41.09%** | **90.84%** | **98.06%** | 2× more data, +1.73pp top-1 vs v10 |
 | v12 | 215M, same data as v11 | **batch=64** | 41.19% | 90.92% | 98.07% | Bigger batch crushed train loss (1.27 vs 1.35) but held-out flat — large-batch generalization gap |
 | v13 | 215M + text head | 16384 aligned win | 26.32% | 84.14% | 96.61% | Inner monologue scales (vs v7: 20.87%) but still loses to audio-only — text head costs audio capacity at our scale |
-| v14 | 215M + hMLP visual | LRS3 1024 clips | implausible | implausible | implausible | Multimodal plumbing works end-to-end; eval untrustworthy due to dataset size + leakage |
+| v14 | 215M + hMLP visual | LRS3 385 valid clips | implausible | implausible | implausible | Multimodal plumbing works end-to-end; eval untrustworthy — LRS3-test too small (385 valid clips all consumed in training) |
+| v15 | 95M dual-stream | 500 synth dialogues | 39.3% (speech) | 91.2% (speech) | — | **Turn-taking works**: 100% teacher-forced, 99% autoregressive on transition windows. Real dialogue data succeeds where v5's fake paired clips failed. |
 
 ## What worked
 
@@ -89,6 +90,14 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
     - v14's 100% held-out was traced definitively: LRS3-test has only **385 valid clips** (≥2.56s audio + ≥64 video frames) out of 1321 total. v14 trained on all 385 (~104 epochs). No honest held-out is possible — the whole valid pool was consumed in training.
     - Lesson: when a "held-out" eval returns 100%, suspect the dataset is smaller than the training consumed. Always verify train/test disjointness by replaying the trainer's exact collection logic.
     - Honest AV eval needs VoxCeleb (~150k clips) / AVSpeech / SpeakerVid-5M scale.
+
+11. **Dual-stream turn-taking works with real dialogue data** (cycles 168-170)
+    - Built a synthetic dialogue pipeline: DailyDialog text → Kokoro TTS (2 voices) → parallel speaker-A/speaker-B audio tracks (turn-taking by construction).
+    - v15 (95M dual-stream model, shared FrameEmbedding + learned per-role vectors, predicts assistant stream) trained on 500 synthetic conversations.
+    - Turn-taking accuracy: **100% teacher-forced** (vs 48.7% always-silent baseline), **99% autoregressive** on real turn-transition windows. Content quality (39.3% top-1 on speech frames) on par with audio-only v11.
+    - **This is what v5 failed at.** v5 used fake paired LibriTTS clips + a sentinel turn-boundary frame — the model ignored it (paired t = 0.08). The fix was *data*: genuine conversational structure, not architecture.
+    - Exposure bias caveat: autoregressive generation drifts on monologue windows (continuous speech) — teacher-forced eval overstates monologue stability.
+    - The synthetic-dialogue pipeline (Kokoro is fast: 500 dialogues in 219s) makes dialogue data a non-bottleneck.
 
 ## What didn't work
 
