@@ -77,8 +77,19 @@ the assistant speaks in the gaps of the user's speech.
   found it degraded naturalness ("adds repeated words... less natural"), so
   the bulk corpus stays clean Kokoro
 - **Corpus grew 3×: 3000 → 9075 clean dialogues (~26h → ~79h)**
-- v19 (queued): v18b architecture, buffer 4× larger, on the enlarged corpus —
-  the direct test of whether data scale dissolves the v18b memorization wall
+
+**v19 — data scale dissolves the memorization wall (cycles 195-198):** ⭐
+- v18b architecture, but the buffer holds the **entire 82k-window corpus** (6.7× v18b)
+- Text loss **plateaued at 0.124** — never collapsed (v18b crashed to ~0.001 = memorizing)
+- Held-out eval (DailyDialog validation split, truly unseen): turn-taking
+  **78.4% with text feedback ON vs 71.4% OFF**. The sign flipped — v18b had ON
+  *worse* than OFF (text stream was poison); v19 has ON *better* than OFF. The
+  inner-monologue text went from sabotaging generation to mildly helping it.
+- **Honest limits:** 78% still trails v16's specialist 89-94%; high variance
+  (drifts badly on hard windows); generated text is word-shaped gibberish
+  ("yo' do . wh") — expected for a 215M from-scratch model with a 40-char vocab.
+- **Takeaway:** the unified stack now trains AND runs autoregressively. The
+  memorization wall was data starvation, and ~79h of clean data fixed it.
 
 ## Three independent "the model learned something" signals
 

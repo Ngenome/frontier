@@ -1,6 +1,6 @@
 # Final Results — Interaction-Model Workstream
 
-Sprint cycles 124-194. Started in response to Thinking Machines' May 11 2026 TML-Interaction announcement. Goal: validate the TML architectural pattern at sub-1B scale on single L40S, train from scratch, surface what works and what doesn't.
+Sprint cycles 124-198. Started in response to Thinking Machines' May 11 2026 TML-Interaction announcement. Goal: validate the TML architectural pattern at sub-1B scale on single L40S, train from scratch, surface what works and what doesn't.
 
 ## The headline
 
@@ -35,6 +35,7 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
 | v17 | 215M + flow head | clean.360 16k win | flow_loss 0.12 | — | — | TML-faithful output: continuous mel via flow matching instead of discrete depth head. Generation pipeline works end-to-end. |
 | v18 | 209M unified | 12k dialogue win | flow 0.107 / text 0.0001 | — | — | Full TML stack (text+2 audio+flow). Trains stably but autoregressive gen degrades (turn-taking 46%) — text head memorizes + poisons feedback |
 | v18b | 215M unified, discrete | 12k dialogue win | audio CE 0.45 / text 0.001 | — | — | Ablation: discrete head instead of flow → 9-20% turn-taking. Toggle test: text feedback OFF recovers to 66%. Confirms text head is the poison. |
+| v19 | 215M unified, discrete | **82k dialogue win** (full corpus) | audio CE 0.54 / **text 0.124** | — | — | v18b retrained on 6.7× data. Text loss **plateaued at 0.124, did not collapse** — no memorization. Held-out turn-taking 78.4% with text feedback ON > 71.4% OFF: text stream flipped from poison to net-helpful. Still trails v16's 89-94%; high variance. |
 
 ## What worked
 
@@ -128,13 +129,18 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
     - **Disfluency walk-back:** injected um/uh/restarts/hesitations into the text. User listened and found it *degraded* naturalness ("adds repeated words... less natural") — the per-word restart logic stacked into a robotic stutter. Reworked `disfluency.py` to per-utterance caps (≤1 restart/hesitation/emphasis each), but for the bulk corpus the decision was: stay clean. Disfluency remains available for the Chatterbox expressive tier where um/uh render properly.
     - **Process lesson:** the disfluent bulk run (6075 dialogues) and a training launch happened *before* the user heard a sample — wasted compute. Validate samples with the user *before* bulk/training runs, not after.
     - **Corpus grew 3×:** 3000 → **9075 clean dialogues** (~26h → ~79h). DailyDialog is now exhausted at ~9k qualifying conversations.
-    - v19 queued: v18b architecture, buffer 4× larger (12288 → 49152 windows), on the enlarged corpus — the direct test of whether data scale dissolves the v18b text-memorization wall. Train + eval scripts staged and import-verified.
+16. **v19 — data scale dissolves the text-memorization wall** (cycles 195-198)
+    - v19 = v18b architecture, but the buffer holds the **entire 82,376-window clean corpus** (6.7× v18b's 12,288), every unique window, no repeated subset. Same step budget, same batch size (16 — v12 showed bigger batches widen the generalization gap, the opposite of what's wanted here).
+    - **Training:** text loss **plateaued at 0.124** and never collapsed. v18b's had crashed to ~0.001 (memorization). ~100× higher and flat = the text head is generalizing, not memorizing.
+    - **Eval gotcha:** the full-corpus buffer left zero held-out data in the training dir — the eval initially failed with "no held-out window." Fixed properly by synthesizing a true holdout from DailyDialog's `validation` split (never trained on). Same lesson as v14: when an eval can't find held-out data, the training consumed more than you think.
+    - **Held-out result (24 turn-balanced windows):** turn-taking **78.4% mean with text feedback ON vs 71.4% OFF**. The sign flipped — v18b had ON *worse* than OFF (text stream net-harmful, "poison"); v19 has ON *better* than OFF. The inner-monologue text stream went from sabotaging generation to mildly helping it. **The memorization wall was a data-scale problem, and data scale fixed it — confirmed.**
+    - **Honest limits:** 78% still trails v16 (dialogue-only specialist, 89-94%) — unifying text+audio still costs something. High variance (windows range 3-100%) — exposure-bias drift still wrecks hard windows. Generated inner-monologue text is word-shaped gibberish ("yo' do . wh"), degenerating to vowel-spam on the drift windows — expected for a 215M from-scratch model with a 40-char vocab and no language knowledge; the point is it's now *non-toxic* gibberish.
 
-## Status: all TML components built; unified stack composes but needs scale
+## Status: all TML components built; unified stack now trains AND runs autoregressively
 
 Every architectural piece from the TML-Interaction blog is implemented and tested at small scale: dMel encoder-free input, 200ms micro-turn streaming, persistent KV, **both** discrete depth-head and flow-head output, hMLP visual stem, dual-stream dialogue with turn-taking, **and the unified single-model stack** (text + 2 audio streams + flow output).
 
-The unified stack *composes and trains stably* but is *not usable autoregressively* at 12-50 hrs of data — the text head memorizes and its degenerate feedback poisons the other streams. **v16 (dialogue, no text) is the best working model.** Every failure across the workstream — inner monologue, unified stack, intelligibility — traces to the same root: at 12-50 hrs of data, individual components work but their combination and quality need orders of magnitude more data. The architecture is validated; scale is the gap.
+The unified stack composes, trains stably, and — as of v19 — **runs autoregressively without the text stream poisoning it** (78% held-out turn-taking with text feedback ON, up from v18b's 9-20%). The text-memorization wall was a data-scale problem and ~79 hrs of clean dialogue dissolved it. Remaining gaps still trace to the same root: v19's 78% trails v16's specialist 89-94%, generation drifts on hard windows, and audio is not intelligible — all need more scale and, for real knowledge, a pretrained-text-LLM backbone (the inner-monologue text is currently char-level gibberish because the model has no language knowledge to draw on). The architecture is validated end-to-end; scale and the backbone choice are the path.
 
 ## What didn't work
 
@@ -177,9 +183,9 @@ All under `Documents/frontier_audio/`:
 
 ## Open paths if you want to continue
 
-1. **Run v19 (queued).** v18b architecture, 4× buffer, on the 9075-dialogue clean corpus. Does data scale dissolve the text-memorization wall? Single most informative next experiment; scripts staged.
+1. **Pretrained-text-LLM backbone.** v19 proved the unified architecture runs, but the inner-monologue text is gibberish because the from-scratch model has no language knowledge. The path to an actual *assistant* is to initialize the backbone from a pretrained text LLM (Qwen2.5-0.5B — Llama is gated) and train the dMel input + flow output + dialogue heads on top. This is the channel through which internet-text knowledge enters the model.
 
-2. **More dialogue data beyond DailyDialog.** DailyDialog is exhausted at ~9k conversations (~79h). A second dialogue text corpus would push toward KALL-E's ~500h intelligibility threshold. Or generate with Dia (Nari Labs) / VibeVoice — 2026 models that do explicit multi-speaker conversation TTS.
+2. **More dialogue data beyond DailyDialog.** DailyDialog is exhausted at ~9k conversations (~79h). A second dialogue text corpus would push toward KALL-E's ~500h intelligibility threshold, and would likely close v19's gap to v16. Or generate with Dia (Nari Labs) / VibeVoice — 2026 models that do explicit multi-speaker conversation TTS. Also: more natural data with real interruptions / overlapping speech (current synthetic dialogues have clean gaps between turns).
 
 3. **Chatterbox expressive tier.** A small expressive subset where um/uh/laughs render properly (Chatterbox-Turbo does; Kokoro doesn't). Pipeline built, not yet run at scale.
 
