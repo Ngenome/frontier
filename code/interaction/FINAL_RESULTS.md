@@ -26,7 +26,10 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
 | v8 | 95M (v3 arch) | **16384 win** | 27.81% | 86.18% | 98.03% | Data scaling: +5pp top-1 |
 | v9 | 95M, clean.360 | 32768 win | **37.81%** | **88.05%** | 97.62% | Data scaling: +10pp top-1 |
 | v10 | **215M**, clean.360 | 32768 win | 39.36% | 89.64% | 97.93% | Capacity lever: only +1.55pp top-1 vs v9 |
-| v11 | 215M, clean.360 | **65536 win** | **41.09%** | **90.84%** | **98.06%** | 2× more data, +1.73pp top-1 vs v10 — top of trajectory |
+| v11 | 215M, clean.360 | **65536 win** | **41.09%** | **90.84%** | **98.06%** | 2× more data, +1.73pp top-1 vs v10 |
+| v12 | 215M, same data as v11 | **batch=64** | 41.19% | 90.92% | 98.07% | Bigger batch crushed train loss (1.27 vs 1.35) but held-out flat — large-batch generalization gap |
+| v13 | 215M + text head | 16384 aligned win | 26.32% | 84.14% | 96.61% | Inner monologue scales (vs v7: 20.87%) but still loses to audio-only — text head costs audio capacity at our scale |
+| v14 | 215M + hMLP visual | LRS3 1024 clips | implausible | implausible | implausible | Multimodal plumbing works end-to-end; eval untrustworthy due to dataset size + leakage |
 
 ## What worked
 
@@ -64,6 +67,26 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
 6. **Critical bug fix** (cycle 157)
    - dB → ln(amplitude) conversion was using `/20` instead of `/10`. Every continuation.wav generated since cycle 138 had half-magnitude log-mel values fed to HiFi-GAN → screech artifacts on real audio + extra noise on model output.
    - Fixed; regenerated audio for all checkpoints. Audio is now clean enough that Whisper transcribes it.
+
+7. **Whisper-coherence intelligibility eval** (cycles 158-159)
+   - Multi-seed Whisper-small transcription on model outputs reveals second quality axis.
+   - Baselines confirm Whisper doesn't hallucinate on noise (empty output on white noise/silence/random codes). Real LibriTTS sits at -0.28 logprob.
+   - v9 and v3 produce audio that Whisper hears as English (logprob -0.77 / -0.92). Phoneme structure is real.
+   - v10 / v11 produce more elaborate sentence-shaped output but with occasional non-words that drag Whisper logprob.
+   - **Two metrics measure different things**: top-k = per-frame precision; Whisper-lp = pattern-matchable English phonemes.
+
+8. **Inner monologue at scale** (cycle 164)
+   - v13 (16k aligned windows, 215M+text) gives audio top-1 26.32% vs v7's 20.87% (smaller buffer) — confirms inner monologue scales with data.
+   - But v11 (audio-only, 65k windows) is 41.09% top-1 — pure-audio wins because audio data > text-paired data at our budget.
+   - Moshi's reported NLL benefit from inner monologue (4.36 → 2.77) is at 7M-hour scale. We have 12-50 hours. The technique works; the magnitude needs orders-of-magnitude more data.
+
+9. **Multimodal architecture wired** (cycle 165)
+   - v14 = hMLP (11M params, 96×96 → 4 patches per frame at 48px) + additive per-frame fusion with audio embedding + DMelLM backbone.
+   - Architecture validated: forward pass works, gradients flow, training drops loss.
+   - Eval untrustworthy on LRS3-test (1300 clips total). Would need VoxCeleb (~2400 hrs) for honest speaker-disjoint train/test eval.
+
+10. **Bug: dataset overfit signature** (cycle 165)
+    - When training data is tiny relative to model capacity (v14: 215M params on 1024 clips × 313 effective epochs), held-out evaluations can spuriously hit 100% top-k due to over-memorization plus dataset overlap. v14's 100% held-out is the canonical example.
 
 ## What didn't work
 
