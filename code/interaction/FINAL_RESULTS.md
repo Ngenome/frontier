@@ -33,6 +33,8 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
 | v15 | 95M dual-stream | 500 synth dialogues | 39.3% (speech) | 91.2% (speech) | — | **Turn-taking works**: 100% teacher-forced, 99% autoregressive on transition windows. Real dialogue data succeeds where v5's fake paired clips failed. |
 | v16 | 215M dual-stream | 3000 synth dialogues | **44.9% (speech)** | **95.1% (speech)** | — | Scaled dialogue: content quality up (+5.6pp top-1, beats v11's audio-only 41%), turn-taking 99.9%, autoregressive robustness 89-94% (vs v15's 72-79%) |
 | v17 | 215M + flow head | clean.360 16k win | flow_loss 0.12 | — | — | TML-faithful output: continuous mel via flow matching instead of discrete depth head. Generation pipeline works end-to-end. |
+| v18 | 209M unified | 12k dialogue win | flow 0.107 / text 0.0001 | — | — | Full TML stack (text+2 audio+flow). Trains stably but autoregressive gen degrades (turn-taking 46%) — text head memorizes + poisons feedback |
+| v18b | 215M unified, discrete | 12k dialogue win | audio CE 0.45 / text 0.001 | — | — | Ablation: discrete head instead of flow → 9-20% turn-taking. Toggle test: text feedback OFF recovers to 66%. Confirms text head is the poison. |
 
 ## What worked
 
@@ -112,9 +114,19 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
     - Generation pipeline works end-to-end: backbone → flow_head.sample (8 ODE steps) → continuous mel → HiFi-GAN.
     - flow_loss (velocity MSE) plateaus at 0.12 — not comparable to discrete CE; quality is an ear test (discrete v11_FIXED vs continuous v17_flowhead).
 
-## Status: all TML components built
+14. **Unified stack — composes and trains, but can't run autoregressively at our scale** (cycles 178-180)
+    - v18 = the full TML stack in one model: text + user-audio + assistant-audio input, flow-head + text-head output. Trained on synthetic dialogue with EXACT per-frame text alignment (from Kokoro's saved utterance timing — no Whisper needed).
+    - Training is stable: both losses drop cleanly, no catastrophic interference *during* training. The architecture composes.
+    - But autoregressive *generation* degrades: v18 turn-taking 46% (v16 dialogue-only was 89-94%), generated text degenerate.
+    - v18b ablation (discrete head instead of flow head) → 9-20% turn-taking — *worse*, ruling out the flow head as the cause.
+    - **Root cause, confirmed by toggle test:** the text head memorizes training text (loss → 0.001), produces degenerate garbage on held-out, and that garbage fed back into the autoregressive context poisons the audio streams. Disabling text feedback recovers turn-taking 20% → 66%.
+    - At Moshi's 7M-hr scale the text head wouldn't memorize, so the feedback would help as designed. **The fix is data scale, not architecture.**
 
-Every architectural piece from the TML-Interaction blog is now implemented and tested at small scale: dMel encoder-free input, 200ms micro-turn streaming, persistent KV, **both** discrete depth-head and flow-head output, hMLP visual stem, dual-stream dialogue with turn-taking. The honest remaining gap is intelligibility — a data-scale problem (~500 hrs needed; we trained on 12-50 hrs), not an architecture problem. The unified single-model stack (text + audio + video + dialogue together) has each piece validated alone but never combined.
+## Status: all TML components built; unified stack composes but needs scale
+
+Every architectural piece from the TML-Interaction blog is implemented and tested at small scale: dMel encoder-free input, 200ms micro-turn streaming, persistent KV, **both** discrete depth-head and flow-head output, hMLP visual stem, dual-stream dialogue with turn-taking, **and the unified single-model stack** (text + 2 audio streams + flow output).
+
+The unified stack *composes and trains stably* but is *not usable autoregressively* at 12-50 hrs of data — the text head memorizes and its degenerate feedback poisons the other streams. **v16 (dialogue, no text) is the best working model.** Every failure across the workstream — inner monologue, unified stack, intelligibility — traces to the same root: at 12-50 hrs of data, individual components work but their combination and quality need orders of magnitude more data. The architecture is validated; scale is the gap.
 
 ## What didn't work
 
