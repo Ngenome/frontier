@@ -11,3 +11,5 @@ __pycache__/
 *.key
 secrets/
 .llm_models_cache.json
+data/*.npz
+data/synth_dialogue*/
