@@ -44,7 +44,7 @@ from concurrent.futures import ThreadPoolExecutor
 # RPM is the real constraint (NVIDIA NIM free tier ~40/min), so each request
 # asks for MANY dialogues and we parse whatever fits before the token cap.
 # Truncation is fine — _parse_multi drops any incomplete trailing dialogue.
-DIALOGUES_PER_REQUEST = 25    # fewer per request: long dialogues need token room
+DIALOGUES_PER_REQUEST = 12    # model under-delivers big counts of long items; ask a believable number
 MAX_TOKENS = 16384            # ~25 long (14-24 turn) dialogues fit in this
 RPM_LIMIT = 37                # stay safely under NVIDIA NIM's ~40 req/min
 
