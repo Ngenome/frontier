@@ -10,16 +10,18 @@ Output format matches gen_dialogue.py exactly — .npz with parallel
 track_a / track_b — so the two tiers are interchangeable to the trainer.
 
 Runs in the isolated `chatterbox` conda env (NOT `frontier` — installing
-chatterbox-tts there downgrades torch/transformers/numpy).
+chatterbox-tts there downgrades torch/transformers/numpy). That env has
+no HuggingFace `datasets`, so the raw dialogue text is built separately
+by build_dialogue_text.py (in `frontier`) and passed in as JSON.
 
 Usage:
-  python gen_dialogue_chatterbox.py <n_dialogues> <out_dir> [skip]
+  python gen_dialogue_chatterbox.py <text_json> <out_dir>
 
-`skip` lets this generate a disjoint slice beyond an earlier Kokoro run
-so the two tiers don't synthesize the same DailyDialog conversations.
+The text JSON is produced by build_dialogue_text.py — {"skip", "dialogues"}.
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -38,7 +40,7 @@ if getattr(perth, "PerthImplicitWatermarker", None) is None:
 import torch
 from chatterbox.tts_turbo import ChatterboxTurboTTS
 
-from gen_dialogue import build_dialogues, SR, GAP_S
+from gen_dialogue import SR, GAP_S
 from disfluency import inject_dialogue
 from ref_voices import ref_paths
 
@@ -85,9 +87,8 @@ def synth_dialogue_cb(model, utterances, voice_a, voice_b, resample=None):
 
 
 def main():
-    n_dialogues = int(sys.argv[1]) if len(sys.argv) > 1 else 32
+    text_json = sys.argv[1] if len(sys.argv) > 1 else "data/dialogue_text.json"
     out_dir = sys.argv[2] if len(sys.argv) > 2 else "data/synth_dialogue_cb"
-    skip = int(sys.argv[3]) if len(sys.argv) > 3 else 0
     os.makedirs(out_dir, exist_ok=True)
 
     voice_a, voice_b = ref_paths()
@@ -97,13 +98,15 @@ def main():
                 f"missing reference voice {p}; run ref_voices.py in the "
                 "Kokoro/frontier env first")
 
-    print(f"[cb] building {n_dialogues} dialogues (skip={skip}) from DailyDialog...",
-          flush=True)
-    dialogues = build_dialogues(n_dialogues, skip=skip)
+    with open(text_json) as f:
+        blob = json.load(f)
+    skip = blob["skip"]
+    raw = blob["dialogues"]
     # Inject disfluency into the text — Chatterbox-Turbo renders the tags.
-    dialogues = [inject_dialogue(d, seed=skip + i) for i, d in enumerate(dialogues)]
-    print(f"[cb] got {len(dialogues)} disfluent dialogues, loading Chatterbox-Turbo...",
-          flush=True)
+    # Seed by global index so it's reproducible and disjoint per slice.
+    dialogues = [inject_dialogue(d, seed=skip + i) for i, d in enumerate(raw)]
+    print(f"[cb] {len(dialogues)} disfluent dialogues (skip={skip}), "
+          f"loading Chatterbox-Turbo...", flush=True)
 
     model = ChatterboxTurboTTS.from_pretrained(device="cuda")
     resample = None if model.sr == SR else _resampler(model.sr, SR)
