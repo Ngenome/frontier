@@ -85,8 +85,10 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
    - Architecture validated: forward pass works, gradients flow, training drops loss.
    - Eval untrustworthy on LRS3-test (1300 clips total). Would need VoxCeleb (~2400 hrs) for honest speaker-disjoint train/test eval.
 
-10. **Bug: dataset overfit signature** (cycle 165)
-    - When training data is tiny relative to model capacity (v14: 215M params on 1024 clips × 313 effective epochs), held-out evaluations can spuriously hit 100% top-k due to over-memorization plus dataset overlap. v14's 100% held-out is the canonical example.
+10. **Dataset-overfit signature + LRS3 too small** (cycles 165-167)
+    - v14's 100% held-out was traced definitively: LRS3-test has only **385 valid clips** (≥2.56s audio + ≥64 video frames) out of 1321 total. v14 trained on all 385 (~104 epochs). No honest held-out is possible — the whole valid pool was consumed in training.
+    - Lesson: when a "held-out" eval returns 100%, suspect the dataset is smaller than the training consumed. Always verify train/test disjointness by replaying the trainer's exact collection logic.
+    - Honest AV eval needs VoxCeleb (~150k clips) / AVSpeech / SpeakerVid-5M scale.
 
 ## What didn't work
 
