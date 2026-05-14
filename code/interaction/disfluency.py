@@ -24,16 +24,43 @@ NONVERBALS = ["[laugh]", "[chuckle]", "[sigh]"]
 
 
 def inject(text: str, rng: random.Random,
-           filler_rate: float = 0.25,
-           hesitation_rate: float = 0.12,
-           restart_rate: float = 0.08,
-           emphasis_rate: float = 0.06,
-           nonverbal_rate: float = 0.10) -> str:
-    """Inject disfluencies into one utterance. Rates are per-opportunity
-    probabilities. Returns the modified utterance."""
+           filler_rate: float = 0.18,
+           hesitation_rate: float = 0.10,
+           restart_rate: float = 0.06,
+           emphasis_rate: float = 0.04,
+           nonverbal_rate: float = 0.08) -> str:
+    """Inject disfluencies into one utterance. Rates are now PER-UTTERANCE
+    probabilities for the at-most-once features (restart, hesitation),
+    not per-word — firing them per-word made them stack into a robotic
+    stutter ("have— have a talk— talk"). Returns the modified utterance.
+
+    Per-utterance caps:
+      - at most ONE word-restart, only in the first half of the utterance
+      - at most ONE mid-utterance hesitation
+      - at most ONE emphasised word
+    """
     words = text.split()
     if not words:
         return text
+
+    # Decide the at-most-once events up front, so they can't stack.
+    restart_i = -1
+    if len(words) >= 4 and rng.random() < restart_rate:
+        # only restart a real word, and only early in the utterance
+        cands = [i for i in range(len(words) // 2)
+                 if len(words[i]) > 2 and words[i][0].isalpha()]
+        if cands:
+            restart_i = rng.choice(cands)
+
+    hesitation_i = -1
+    if len(words) >= 5 and rng.random() < hesitation_rate:
+        hesitation_i = rng.randint(1, len(words) - 2)
+
+    emphasis_i = -1
+    if rng.random() < emphasis_rate:
+        cands = [i for i, w in enumerate(words) if len(w) > 3 and w.isalpha()]
+        if cands:
+            emphasis_i = rng.choice(cands)
 
     # 1. Filler at the start of the utterance
     out = []
@@ -41,16 +68,10 @@ def inject(text: str, rng: random.Random,
         out.append(rng.choice(FILLERS))
 
     for i, w in enumerate(words):
-        # 2. Word restart (false start) — repeat the word with an em-dash
-        if rng.random() < restart_rate and len(w) > 2 and w[0].isalpha():
+        if i == restart_i:
             out.append(f"{w}—")
-        # 3. Emphasis — uppercase a content word (len > 3)
-        if rng.random() < emphasis_rate and len(w) > 3 and w.isalpha():
-            out.append(w.upper())
-        else:
-            out.append(w)
-        # 4. Mid-utterance hesitation
-        if rng.random() < hesitation_rate and 0 < i < len(words) - 1:
+        out.append(w.upper() if i == emphasis_i else w)
+        if i == hesitation_i:
             out.append("...")
 
     result = " ".join(out)
