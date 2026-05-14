@@ -105,17 +105,13 @@ def _endpoints() -> list[tuple]:
     return out
 
 
-def _call_llm(url: str, api_key: str, model: str, scenario: str,
-              timeout: float = 60.0) -> str:
+def _call_llm(url: str, api_key: str, model: str, messages: list,
+              max_tokens: int = 600, timeout: float = 60.0) -> str:
     body = json.dumps({
         "model": model,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user",
-             "content": USER_PROMPT_TEMPLATE.format(scenario=scenario)},
-        ],
+        "messages": messages,
         "temperature": 0.9,
-        "max_tokens": 600,
+        "max_tokens": max_tokens,
     }).encode()
     req = urllib.request.Request(url, data=body, method="POST")
     req.add_header("Authorization", f"Bearer {api_key}")
@@ -123,6 +119,33 @@ def _call_llm(url: str, api_key: str, model: str, scenario: str,
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read())
     return data["choices"][0]["message"]["content"]
+
+
+def _dialogue_messages(scenario: str) -> list:
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user",
+         "content": USER_PROMPT_TEMPLATE.format(scenario=scenario)},
+    ]
+
+
+def _probe_endpoints(endpoints: list[tuple]) -> list[tuple]:
+    """One tiny call per endpoint at startup. Model slugs and free-tier
+    availability churn — drop the dead ones now with a clear message
+    instead of silently poisoning the run's retry loop."""
+    probe_msgs = [{"role": "user", "content": "Reply with the single word OK."}]
+    alive = []
+    for ep in endpoints:
+        name, url, key, model = ep
+        try:
+            _call_llm(url, key, model, probe_msgs, max_tokens=5, timeout=30.0)
+            print(f"[llm]   OK    {name}: {model}", flush=True)
+            alive.append(ep)
+        except urllib.error.HTTPError as e:
+            print(f"[llm]   DEAD  {name}: {model}  (HTTP {e.code})", flush=True)
+        except Exception as e:
+            print(f"[llm]   DEAD  {name}: {model}  ({type(e).__name__})", flush=True)
+    return alive
 
 
 def _parse_dialogue(text: str, min_turns: int = 4, max_turns: int = 14) -> list[str]:
@@ -145,10 +168,11 @@ def _gen_one(endpoints: list[tuple], idx: int, max_retries: int = 4):
     """Generate one dialogue, trying random endpoints until one works."""
     rng = random.Random(idx)
     scenario = rng.choice(SCENARIOS)
+    msgs = _dialogue_messages(scenario)
     for attempt in range(max_retries):
         name, url, key, model = rng.choice(endpoints)
         try:
-            raw = _call_llm(url, key, model, scenario)
+            raw = _call_llm(url, key, model, msgs)
             utts = _parse_dialogue(raw)
             if utts:
                 return utts
@@ -170,8 +194,15 @@ def main():
         print("[llm] no API keys found. Set OPENROUTER_API_KEY and/or "
               "NVIDIA_API_KEY (env var or sourced secrets file).", flush=True)
         sys.exit(1)
+    print(f"[llm] probing {len(endpoints)} candidate endpoints...", flush=True)
+    endpoints = _probe_endpoints(endpoints)
+    if not endpoints:
+        print("[llm] no working endpoints — check model slugs in "
+              "PROVIDER_SPECS against each provider's current free models.",
+              flush=True)
+        sys.exit(1)
     providers = sorted({e[0] for e in endpoints})
-    print(f"[llm] {len(endpoints)} endpoints across {providers}; "
+    print(f"[llm] {len(endpoints)} working endpoints across {providers}; "
           f"generating {n_dialogues} dialogues with {n_threads} threads...",
           flush=True)
 
