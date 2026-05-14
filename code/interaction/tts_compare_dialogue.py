@@ -6,6 +6,7 @@ Output: a full multi-turn dialogue mixed wav, sizeable (~30-60s).
 Same dialogue text, same speaker assignment, so the only variable is the
 TTS model.
 """
+import os
 import sys
 import numpy as np
 import soundfile as sf
@@ -52,10 +53,20 @@ def synth_chatterbox():
         perth.PerthImplicitWatermarker = _Noop
     import torch
     from chatterbox.tts_turbo import ChatterboxTurboTTS
+    from ref_voices import ref_paths
     model = ChatterboxTurboTTS.from_pretrained(device="cuda")
+    # Chatterbox has no built-in voice IDs — clone two distinct speakers
+    # from reference clips so the dialogue isn't single-speaker.
+    voices = ref_paths()
+    for p in voices:
+        if not os.path.exists(p):
+            raise FileNotFoundError(
+                f"missing reference voice {p}; run ref_voices.py in the "
+                "Kokoro env first")
     segs = []
     for i, line in enumerate(DIALOGUE):
-        wav = model.generate(line)  # chatterbox renders [laugh] etc.
+        # chatterbox renders [laugh] etc.; audio_prompt_path picks speaker
+        wav = model.generate(line, audio_prompt_path=voices[i % 2])
         if wav.dim() == 2:
             wav = wav.squeeze(0)
         arr = wav.cpu().numpy().astype(np.float32)
