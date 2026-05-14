@@ -1,6 +1,6 @@
 # Final Results — Interaction-Model Workstream
 
-29-cycle sprint (124-152). Started in response to Thinking Machines' May 11 2026 TML-Interaction announcement. Goal: validate the TML architectural pattern at sub-1B scale on single L40S, train from scratch, surface what works and what doesn't.
+Sprint cycles 124-194. Started in response to Thinking Machines' May 11 2026 TML-Interaction announcement. Goal: validate the TML architectural pattern at sub-1B scale on single L40S, train from scratch, surface what works and what doesn't.
 
 ## The headline
 
@@ -122,6 +122,14 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
     - **Root cause, confirmed by toggle test:** the text head memorizes training text (loss → 0.001), produces degenerate garbage on held-out, and that garbage fed back into the autoregressive context poisons the audio streams. Disabling text feedback recovers turn-taking 20% → 66%.
     - At Moshi's 7M-hr scale the text head wouldn't memorize, so the feedback would help as designed. **The fix is data scale, not architecture.**
 
+15. **Data-pipeline rebuild — 3× the dialogue corpus, clean** (cycles 185-194)
+    - The v18/v18b root cause is data scale, so the next move is more dialogue data. Built a 3-tier synthetic pipeline: Kokoro bulk (6-worker parallel, 6.3 dialogues/sec — GPU-compute-bound, plateaus at 6 workers on one L40S), a Chatterbox-Turbo expressive tier, and a disfluency-injection module.
+    - **Single-speaker bug:** Chatterbox has no built-in voice IDs — `generate()` used one default voice for every turn, so "two-speaker" dialogue came out single-speaker. Fixed with reference-clip voice cloning (`ref_voices.py` synthesizes two distinct clips with Kokoro's `af_heart`/`am_adam`; Chatterbox clones them per speaker). User-verified by ear.
+    - **Disfluency walk-back:** injected um/uh/restarts/hesitations into the text. User listened and found it *degraded* naturalness ("adds repeated words... less natural") — the per-word restart logic stacked into a robotic stutter. Reworked `disfluency.py` to per-utterance caps (≤1 restart/hesitation/emphasis each), but for the bulk corpus the decision was: stay clean. Disfluency remains available for the Chatterbox expressive tier where um/uh render properly.
+    - **Process lesson:** the disfluent bulk run (6075 dialogues) and a training launch happened *before* the user heard a sample — wasted compute. Validate samples with the user *before* bulk/training runs, not after.
+    - **Corpus grew 3×:** 3000 → **9075 clean dialogues** (~26h → ~79h). DailyDialog is now exhausted at ~9k qualifying conversations.
+    - v19 queued: v18b architecture, buffer 4× larger (12288 → 49152 windows), on the enlarged corpus — the direct test of whether data scale dissolves the v18b text-memorization wall. Train + eval scripts staged and import-verified.
+
 ## Status: all TML components built; unified stack composes but needs scale
 
 Every architectural piece from the TML-Interaction blog is implemented and tested at small scale: dMel encoder-free input, 200ms micro-turn streaming, persistent KV, **both** discrete depth-head and flow-head output, hMLP visual stem, dual-stream dialogue with turn-taking, **and the unified single-model stack** (text + 2 audio streams + flow output).
@@ -169,13 +177,15 @@ All under `Documents/frontier_audio/`:
 
 ## Open paths if you want to continue
 
-1. **Data lever — more LibriTTS.** Use train.other.500 (500 hrs but noisier) for full ~860 hrs available. Plus, GigaSpeech/Common Voice. KALL-E's intelligibility threshold is ~500 hrs.
+1. **Run v19 (queued).** v18b architecture, 4× buffer, on the 9075-dialogue clean corpus. Does data scale dissolve the text-memorization wall? Single most informative next experiment; scripts staged.
 
-2. **Real dialogue data.** Look for direct WAV-pair downloads bypassing the HF streaming format issues. Or generate synthetic dialogues with Dia (Nari Labs) / VibeVoice — those 2026 models do explicit multi-speaker conversation TTS.
+2. **More dialogue data beyond DailyDialog.** DailyDialog is exhausted at ~9k conversations (~79h). A second dialogue text corpus would push toward KALL-E's ~500h intelligibility threshold. Or generate with Dia (Nari Labs) / VibeVoice — 2026 models that do explicit multi-speaker conversation TTS.
 
-3. **Inner monologue at scale.** v6/v7 showed the technique works for text prediction. To get audio benefit, we need either much more aligned data (1000+ hrs, requires Whisper preprocessing pipeline at scale) or much bigger model (1B+).
+3. **Chatterbox expressive tier.** A small expressive subset where um/uh/laughs render properly (Chatterbox-Turbo does; Kokoro doesn't). Pipeline built, not yet run at scale.
 
-4. **Dialogue-style fine-tuning.** Initialize from v9 weights, fine-tune on a small high-quality dialogue dataset.
+4. **Data lever — more LibriTTS.** Use train.other.500 (500 hrs but noisier) for full ~860 hrs available. Plus GigaSpeech/Common Voice.
+
+5. **Inner monologue at scale.** v6/v7 showed the technique works for text prediction. To get audio benefit, we need either much more aligned data (1000+ hrs) or a much bigger model (1B+).
 
 ## Honest framing
 
