@@ -245,6 +245,18 @@ def main():
         return lr * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * progress)))
 
     os.makedirs(cfg.ckpt_dir, exist_ok=True)
+    ckpt_path = os.path.join(cfg.ckpt_dir, f"ckpt_stage{stage}.pt")
+    CKPT_EVERY = 2000  # periodic atomic checkpoint — a crash/reboot loses
+                       # at most ~this many steps, not the whole run
+
+    def _save_ckpt():
+        tmp = ckpt_path + ".tmp"
+        torch.save({"model": model.state_dict(), "cfg": asdict(cfg),
+                    "dmel_cfg": asdict(dmel_cfg), "log": log, "stage": stage,
+                    "text_pad_id": pad_id, "fusion": fusion,
+                    "audio_head": audio_head}, tmp)
+        os.replace(tmp, ckpt_path)  # atomic — mid-write crash can't corrupt it
+
     log = {"steps": [], "flow_loss": [], "text_loss": [], "lr": []}
     t_start = time.time()
     step_t = time.time()
@@ -275,16 +287,15 @@ def main():
                   f"{cfg.log_every/dt:.1f} steps/s", flush=True)
             fl, tl = [], []
             step_t = time.time()
+        if (step + 1) % CKPT_EVERY == 0:
+            _save_ckpt()
+            print(f"[v20] checkpoint saved at step {step+1}", flush=True)
 
     total_t = time.time() - t_start
     print(f"\n[v20] stage {stage} DONE in {total_t/60:.1f} min  "
           f"final audio={log['flow_loss'][-1]:.4f} text={log['text_loss'][-1]:.4f}",
           flush=True)
-    ckpt_path = os.path.join(cfg.ckpt_dir, f"ckpt_stage{stage}.pt")
-    torch.save({"model": model.state_dict(), "cfg": asdict(cfg),
-                "dmel_cfg": asdict(dmel_cfg), "log": log, "stage": stage,
-                "text_pad_id": pad_id, "fusion": fusion,
-                "audio_head": audio_head}, ckpt_path)
+    _save_ckpt()
     print(f"[v20] saved {ckpt_path}", flush=True)
     with open(os.path.join(cfg.ckpt_dir, f"log_stage{stage}.json"), "w") as f:
         json.dump(log, f, indent=2)
