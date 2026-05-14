@@ -45,11 +45,18 @@ def generate(model, window, user_codes, pad_id, device="cuda",
                             asst_codes[lo:t+1].unsqueeze(0),
                             asst_text[lo:t+1].unsqueeze(0))
         h_last = h[:, -1:, :]
-        # Audio: flow-sample a continuous mel, re-quantize to codes for the
-        # next input step, keep the continuous for HiFi-GAN decode.
-        mel = model.flow_head.sample(h_last, n_steps=n_flow_steps)  # [1,1,C]
-        asst_cont[t+1] = mel[0, 0]
-        asst_codes[t+1] = (mel[0, 0].float() * 79).round().long().clamp(0, 79)
+        # Audio: flow head -> continuous mel re-quantized to codes; OR
+        # discrete depth head -> sample codes directly.
+        if model.audio_head == "flow":
+            mel = model.flow_head.sample(h_last, n_steps=n_flow_steps)  # [1,1,C]
+            asst_cont[t+1] = mel[0, 0]
+            asst_codes[t+1] = (mel[0, 0].float() * 79).round().long().clamp(0, 79)
+        else:  # discrete depth head
+            a_logits = model.depth_head(h_last).view(1, 1, C, model.n_bins)
+            a_probs = F.softmax(a_logits[0, 0].float() / 0.8, dim=-1)
+            codes = torch.multinomial(a_probs, num_samples=1).squeeze(-1)  # [C]
+            asst_codes[t+1] = codes
+            asst_cont[t+1] = codes.to(asst_cont.dtype) / 79.0
         # Text: Qwen's own lm_head -> a real BPE token.
         t_logits = model.qwen.lm_head(h_last)[0, 0].float()
         nxt = torch.multinomial(F.softmax(t_logits / 0.8, dim=-1), 1).item()
@@ -63,21 +70,27 @@ def main():
     device = "cuda"
     stage = 1
     fusion = "sum"
+    audio_head = "flow"
     out_dir = None
     heldout_dir = "data/synth_dialogue_heldout"
     for a in sys.argv[1:]:
         if a.isdigit():
             stage = int(a)
-        elif a in ("notext", "sum", "learned"):
-            if a in ("sum", "learned"):
-                fusion = a
+        elif a in ("sum", "learned"):
+            fusion = a
+        elif a in ("flow", "discrete"):
+            audio_head = a
+        elif a == "notext":
+            pass
         elif os.path.isdir(a):
             heldout_dir = a
         else:
             out_dir = a
     text_feedback = "notext" not in sys.argv
-    ckpt_dir = "checkpoints/dmel_lm_v20_learned" if fusion == "learned" \
-        else "checkpoints/dmel_lm_v20"
+    # ckpt-dir suffix scheme must match train_dmel_lm_v20.main()
+    suffix = ("_learned" if fusion == "learned" else "") + \
+             ("_discrete" if audio_head == "discrete" else "")
+    ckpt_dir = "checkpoints/dmel_lm_v20" + suffix
     out_dir = out_dir or f"{ckpt_dir}/audio_stage{stage}"
     os.makedirs(out_dir, exist_ok=True)
 
@@ -86,11 +99,13 @@ def main():
     cfg = ck["cfg"]
     window = cfg["window"]
     fusion = ck.get("fusion", "sum")
+    audio_head = ck.get("audio_head", "flow")
     dmel_cfg = DMelConfig(**ck["dmel_cfg"])
     pad_id = ck["text_pad_id"]
     tok, _ = get_tokenizer()
 
-    model = DMelLM_v20(text_pad_id=pad_id, fusion=fusion).to(device).bfloat16()
+    model = DMelLM_v20(text_pad_id=pad_id, fusion=fusion,
+                       audio_head=audio_head).to(device).bfloat16()
     model.load_state_dict(ck["model"])
     model.eval()
     voc = load_hifigan(device)

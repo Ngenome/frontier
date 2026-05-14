@@ -51,7 +51,8 @@ class DMelLM_v20(nn.Module):
     """
 
     def __init__(self, qwen_id: str = QWEN_ID, n_channels: int = 80,
-                 n_bins: int = 80, text_pad_id: int = 0, fusion: str = "sum"):
+                 n_bins: int = 80, text_pad_id: int = 0, fusion: str = "sum",
+                 audio_head: str = "flow"):
         super().__init__()
         from transformers import AutoModelForCausalLM
         self.qwen = AutoModelForCausalLM.from_pretrained(
@@ -62,6 +63,7 @@ class DMelLM_v20(nn.Module):
         self.n_bins = n_bins
         self.text_pad_id = text_pad_id
         self.fusion = fusion
+        self.audio_head = audio_head
 
         # New audio-input pathways — must learn to land in Qwen's emb space.
         self.frame_emb_user = FrameEmbedding(n_channels, n_bins, dim)
@@ -83,8 +85,17 @@ class DMelLM_v20(nn.Module):
                 self.fuse_proj.weight[:, :dim] = torch.eye(dim)
         else:
             raise ValueError(f"unknown fusion: {fusion}")
-        # New audio-output head (TML-faithful continuous mel).
-        self.flow_head = FlowHead(dim, n_mels=n_channels)
+        # New audio-output head. "flow" = TML-faithful continuous mel, but
+        # the flow head was diagnosed (v17 & v20, cycle ~223) to produce a
+        # scrubbing/non-speech texture regardless of backbone. "discrete" =
+        # Moshi-style depth head — v11/v16/v19 used it and sounded
+        # speech-textured.
+        if audio_head == "flow":
+            self.flow_head = FlowHead(dim, n_mels=n_channels)
+        elif audio_head == "discrete":
+            self.depth_head = nn.Linear(dim, n_channels * n_bins, bias=False)
+        else:
+            raise ValueError(f"unknown audio_head: {audio_head}")
 
     def freeze_backbone(self, frozen: bool = True):
         """Stage 1 freezes the Qwen backbone; the new audio pieces (and the
@@ -117,8 +128,17 @@ class DMelLM_v20(nn.Module):
         Predicts assistant audio + text at t+1 from context up to t."""
         h, _ = self.hidden(user_codes, asst_codes, asst_text)
         h_pred = h[:, :-1, :]
-        # Audio: conditional-OT flow loss predicting the next mel frame.
-        flow_loss = self.flow_head.flow_loss(asst_cont[:, 1:, :], h_pred)
+        # Audio loss: flow-matching velocity, or discrete per-channel CE.
+        if self.audio_head == "flow":
+            audio_loss = self.flow_head.flow_loss(asst_cont[:, 1:, :], h_pred)
+        else:  # discrete depth head — predict next-frame dMel codes
+            B, Tm1, _ = h_pred.shape
+            a_logits = self.depth_head(h_pred).view(
+                B, Tm1, self.n_channels, self.n_bins)
+            audio_loss = F.cross_entropy(
+                a_logits.reshape(-1, self.n_bins).float(),
+                asst_codes[:, 1:, :].reshape(-1),
+            )
         # Text: Qwen's own lm_head predicting the next BPE token; PAD frames
         # (assistant not speaking) are ignored.
         t_logits = self.qwen.lm_head(h_pred)
@@ -127,7 +147,7 @@ class DMelLM_v20(nn.Module):
             asst_text[:, 1:].reshape(-1),
             ignore_index=self.text_pad_id,
         )
-        return flow_loss + text_w * text_loss, flow_loss, text_loss
+        return audio_loss + text_w * text_loss, audio_loss, text_loss
 
 
 @dataclass
@@ -170,26 +190,34 @@ def main():
     device = "cuda"
     stage = 1
     fusion = "sum"
+    audio_head = "flow"
     for a in sys.argv[1:]:
         if a.startswith("stage="):
             stage = int(a.split("=")[1])
         elif a.startswith("fusion="):
             fusion = a.split("=")[1]
+        elif a.startswith("audio_head="):
+            audio_head = a.split("=")[1]
     cfg = TrainV20Config()
-    # learned-fusion runs get their own checkpoint dir so they don't clash
-    # with the plain-sum v20 checkpoints.
+    # Each config variant gets its own checkpoint dir. Legacy names kept:
+    # sum+flow -> dmel_lm_v20, learned+flow -> dmel_lm_v20_learned.
+    suffix = ""
     if fusion == "learned":
-        cfg.ckpt_dir = "checkpoints/dmel_lm_v20_learned"
+        suffix += "_learned"
+    if audio_head == "discrete":
+        suffix += "_discrete"
+    cfg.ckpt_dir = "checkpoints/dmel_lm_v20" + suffix
     dmel_cfg = DMelConfig.hifigan_compatible()
     _, pad_id = get_tokenizer()
-    print(f"[v20] stage={stage}  fusion={fusion}  pad_id={pad_id}  cfg={cfg}",
-          flush=True)
+    print(f"[v20] stage={stage}  fusion={fusion}  audio_head={audio_head}  "
+          f"pad_id={pad_id}  cfg={cfg}", flush=True)
     torch.manual_seed(0)
 
     ua, aa, ac, at = fill_buffer(cfg, dmel_cfg, device)
     n_buffer = ua.size(0)
 
-    model = DMelLM_v20(text_pad_id=pad_id, fusion=fusion).to(device).bfloat16()
+    model = DMelLM_v20(text_pad_id=pad_id, fusion=fusion,
+                       audio_head=audio_head).to(device).bfloat16()
     if stage == 1:
         model.freeze_backbone(True)
         lr = cfg.lr
@@ -255,7 +283,8 @@ def main():
     ckpt_path = os.path.join(cfg.ckpt_dir, f"ckpt_stage{stage}.pt")
     torch.save({"model": model.state_dict(), "cfg": asdict(cfg),
                 "dmel_cfg": asdict(dmel_cfg), "log": log, "stage": stage,
-                "text_pad_id": pad_id, "fusion": fusion}, ckpt_path)
+                "text_pad_id": pad_id, "fusion": fusion,
+                "audio_head": audio_head}, ckpt_path)
     print(f"[v20] saved {ckpt_path}", flush=True)
     with open(os.path.join(cfg.ckpt_dir, f"log_stage{stage}.json"), "w") as f:
         json.dump(log, f, indent=2)
