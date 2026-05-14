@@ -6,17 +6,22 @@ small footprint + partly-CPU pipeline (phonemization) means multiple
 workers overlap CPU/GPU work for real speedup.
 
 Usage:
-  python gen_dialogue_parallel.py <n_dialogues> <out_dir> <n_workers> [skip] [disfluency]
+  python gen_dialogue_parallel.py <source> <out_dir> <n_workers> [skip] [disfluency]
+
+<source> is EITHER an integer (build that many dialogues from DailyDialog)
+OR a path to a .json file ({"dialogues": [[utt,...],...]}) — e.g. the
+output of gen_dialogue_llm.py or build_dialogue_text.py.
 
 Each worker w handles dialogue indices [w, w+N, w+2N, ...] (strided),
 saving dialogue_{global_idx:05d}.npz so there are no filename
-collisions. `skip` offsets the DailyDialog slice (and the saved global
-index) so a run is disjoint from an earlier one. `disfluency` (1/0)
-injects um/uh/restarts; nonverbal tags are stripped since Kokoro can't
-render them — the saved transcript matches the audio.
+collisions. `skip` offsets the saved global index (and, in DailyDialog
+mode, the dataset slice) so a run is disjoint from an earlier one.
+`disfluency` (1/0) injects um/uh/restarts; nonverbal tags are stripped
+since Kokoro can't render them — the saved transcript matches the audio.
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -56,16 +61,28 @@ def worker(worker_id, n_workers, dialogues, out_dir, base_idx, disfluency, resul
 
 
 def main():
-    n_dialogues = int(sys.argv[1]) if len(sys.argv) > 1 else 200
+    source = sys.argv[1] if len(sys.argv) > 1 else "200"
     out_dir = sys.argv[2] if len(sys.argv) > 2 else "data/synth_dialogue_par"
     n_workers = int(sys.argv[3]) if len(sys.argv) > 3 else 4
-    skip = int(sys.argv[4]) if len(sys.argv) > 4 else 0
+    skip = int(sys.argv[4]) if len(sys.argv) > 4 else None
     disfluency = bool(int(sys.argv[5])) if len(sys.argv) > 5 else False
     os.makedirs(out_dir, exist_ok=True)
 
-    print(f"[par] building {n_dialogues} dialogues from DailyDialog "
-          f"(skip={skip}, disfluency={disfluency})...", flush=True)
-    dialogues = build_dialogues(n_dialogues, skip=skip)
+    if source.endswith(".json"):
+        with open(source) as f:
+            blob = json.load(f)
+        dialogues = blob["dialogues"]
+        if skip is None:
+            skip = int(blob.get("skip", 0))
+        print(f"[par] loaded {len(dialogues)} dialogues from {source} "
+              f"(skip={skip}, disfluency={disfluency})", flush=True)
+    else:
+        n_dialogues = int(source)
+        if skip is None:
+            skip = 0
+        print(f"[par] building {n_dialogues} dialogues from DailyDialog "
+              f"(skip={skip}, disfluency={disfluency})...", flush=True)
+        dialogues = build_dialogues(n_dialogues, skip=skip)
     print(f"[par] got {len(dialogues)} dialogues, launching {n_workers} workers",
           flush=True)
 
