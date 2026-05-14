@@ -30,22 +30,29 @@ SR = 24000
 GAP_S = 0.3  # silence gap between turns
 
 
-def build_dialogues(max_dialogues: int, min_turns: int = 4, max_turns: int = 12):
-    """Group DailyDialog utterances into conversations."""
+def build_dialogues(max_dialogues: int, min_turns: int = 4, max_turns: int = 12,
+                    skip: int = 0):
+    """Group DailyDialog utterances into conversations.
+
+    skip: number of qualifying dialogues to skip before collecting (lets
+    us generate a disjoint extension beyond an earlier run)."""
     from datasets import load_dataset
     ds = load_dataset("benjaminbeilharz/better_daily_dialog", split="train",
                       streaming=True)
     current_id = None
     current = []
     out = []
+    seen = 0
     for ex in ds:
         did = ex["dialog_id"]
         utt = ex["utterance"].strip()
         if did != current_id:
             if current and min_turns <= len(current) <= max_turns:
-                out.append(current)
-                if len(out) >= max_dialogues:
-                    break
+                seen += 1
+                if seen > skip:
+                    out.append(current)
+                    if len(out) >= max_dialogues:
+                        break
             current = []
             current_id = did
         if utt:
