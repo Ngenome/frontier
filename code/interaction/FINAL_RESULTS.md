@@ -1,6 +1,6 @@
 # Final Results — Interaction-Model Workstream
 
-Sprint cycles 124-216. Started in response to Thinking Machines' May 11 2026 TML-Interaction announcement. Goal: validate the TML architectural pattern at sub-1B scale on single L40S, train from scratch, surface what works and what doesn't.
+Sprint cycles 124-227. Started in response to Thinking Machines' May 11 2026 TML-Interaction announcement. Goal: validate the TML architectural pattern at sub-1B scale on single L40S, train from scratch, surface what works and what doesn't.
 
 ## The headline
 
@@ -147,34 +147,49 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
       in the *system* prompt anchor dialogue length; asking for a *believable*
       count (12, not 25) fixes the model's under-delivery; hard request bounds
       (90s socket + 75s deadline, 2 retries) fixed multi-request hangs.
-    - First validation batch: **286 dialogues, avg 16.9 turns** (median 16,
-      range 6-34), 0 degenerate, coherent over full length — substantially
-      longer/richer than DailyDialog. Awaiting user sample-check before scaling.
-    - This removes the data ceiling: the path to KALL-E's ~500h intelligibility
-      threshold is now generate-on-demand, bottlenecked only by Kokoro synthesis.
+    - **Completed (cycles 200-227):** XML turn-format (0 format leaks vs ~5%),
+      crash-safe atomic incremental save, `synth_watch.py` pipelined consumer.
+      Generated + Kokoro-synthesized **5,452 LLM dialogues** (batch1 270 +
+      batch2 1451 + batch3 3731). Combined with the original 9,075 →
+      **14,527-dialogue corpus, ~150-160 hrs**.
+    - This removed the data ceiling: it's now a throughput question, not a
+      wall. (KALL-E's ~500h intelligibility threshold is reachable by more
+      generation — though see v20's finding: data quantity is not the text
+      blocker.)
 
-18. **v20 — audio modality grafted onto Qwen2.5-0.5B** (cycles 210, 213-216)
+18. **v20 — audio grafted onto Qwen2.5-0.5B: built, fully evaluated** (cycles 210-227)
     - The route to actual *knowledge*: v19's machinery works but its text is
       gibberish because a from-scratch model has none. `BACKBONE_PLAN.md`
-      synthesizes the Moshi (init-from-text, encoder-free, text-replay) and
-      Qwen-Omni (staged freeze-then-unfreeze) recipes.
-    - Built and verified: `DMelLM_v20` — Qwen2.5-0.5B-Instruct backbone (494M)
-      + new audio pieces (12.6M: two dMel FrameEmbeddings → Qwen's 896-dim
-      space, role vectors, FlowHead); text in/out **reuses Qwen's own
-      embed_tokens + lm_head** — the connection to its language knowledge.
-      `data_dialogue_text_bpe.py` puts Qwen BPE tokens on the frame grid
-      (decodes to real English, not 40-char codes). Staged training loop
-      (stage 1 freeze backbone → 2.5% trainable; stage 2 unfreeze at 2e-5).
-    - GPU-verified: smoke test composes end-to-end; real-data training path
-      runs (8 steps, both losses drop, frozen backbone untouched). **Ready to
-      launch — awaiting user go-ahead.** Success criterion: inner-monologue
-      text decodes to real English while turn-taking holds at v19's ~78%.
+      synthesized the Moshi and Qwen-Omni recipes. `DMelLM_v20` = Qwen2.5-0.5B
+      backbone (494M) + new audio pieces (FrameEmbeddings, FlowHead/discrete
+      head); text in/out **reuses Qwen's own embed_tokens + lm_head**. BPE
+      dataloader puts Qwen tokens on the frame grid. Staged training (freeze
+      → unfreeze). `fusion` (sum/learned) and `audio_head` (flow/discrete) modes.
+    - **Evaluated across 3 configs** (sum/flow, learned/flow, learned/discrete;
+      both stages each). Results:
+      - **Turn-taking: works** — ~89-100% held-out.
+      - **Audio: the flow head was the culprit.** A clean diagnostic — v17
+        (from-scratch+flow) and v20 (Qwen+flow) BOTH produced a "frequency-
+        scrubbing" texture; v20_groundtruth (real mel→vocoder) was clean;
+        teacher-forced still scrubbed. The **discrete depth head** fixed it
+        (user-confirmed "some kind of speech, not freq-scrubbing"). The 1M-param
+        MLP flow head is under-built — revisit later.
+      - **Text: gibberish in ALL 3 configs**, despite text loss dropping
+        11→6.0→5.5→5.08. Not a fusion or head problem.
+    - **The text finding (the real one):** confirmed by exhaustion — the text
+      failure is **structural: frame-grid sparsity / token-rate mismatch.** Our
+      dMel runs at ~62.5 Hz; text is ~3-4 Hz, so BPE tokens are spread ~1-every-
+      8-frames with PAD between — Qwen can't language-model on that. The 2026
+      literature (Moshi @12.5Hz, GLM-4-Voice @25Hz, TASTE/TASLA text-aligned
+      tokens, Hume TADA @2-3fps 1:1) all converge on fixing exactly this rate
+      mismatch. The dMel frame rate is tied to the HiFi-GAN vocoder (hop=256),
+      so lowering it needs a new decode path — a real redesign, not a tweak.
 
-## Status: all TML components built; unified stack now trains AND runs autoregressively
+## Status: machinery works; the open problem is the text token-rate mismatch
 
-Every architectural piece from the TML-Interaction blog is implemented and tested at small scale: dMel encoder-free input, 200ms micro-turn streaming, persistent KV, **both** discrete depth-head and flow-head output, hMLP visual stem, dual-stream dialogue with turn-taking, **and the unified single-model stack** (text + 2 audio streams + flow output).
+Every architectural piece from the TML-Interaction blog is implemented and tested at small scale: dMel encoder-free input, 200ms micro-turn streaming, persistent KV, **both** discrete depth-head and flow-head output, hMLP visual stem, dual-stream dialogue with turn-taking, the unified text+2-audio stack, **and the Qwen-backbone graft (v20)**.
 
-The unified stack composes, trains stably, and — as of v19 — **runs autoregressively without the text stream poisoning it** (78% held-out turn-taking with text feedback ON, up from v18b's 9-20%). The text-memorization wall was a data-scale problem and ~79 hrs of clean dialogue dissolved it. Remaining gaps still trace to the same root: v19's 78% trails v16's specialist 89-94%, generation drifts on hard windows, and audio is not intelligible — all need more scale and, for real knowledge, a pretrained-text-LLM backbone (the inner-monologue text is currently char-level gibberish because the model has no language knowledge to draw on). The architecture is validated end-to-end; scale and the backbone choice are the path.
+What works end-to-end: encoder-free audio modeling, 200ms streaming, dual-stream **turn-taking** (v16 89-94%, v19/v20 78-100%), and — with the discrete head — **speech-textured audio**. What does NOT work: **intelligible/coherent speech**, and the **text/inner-monologue stream**. v20 isolated the latter precisely — it is *not* a data-quantity problem (v19→v20 with 14k dialogues available, text still gibberish) and *not* a fusion-mechanism problem (3 configs tried); it is the **frame-rate / token-rate mismatch**, the documented central problem of speech-LMs. The next real move on the text axis is a token-rate redesign (lower the audio frame rate with a new vocoder/codec, or text-aligned tokenization). The architecture is validated; the token-rate representation is the wall.
 
 ## What didn't work
 
