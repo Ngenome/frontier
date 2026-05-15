@@ -151,7 +151,8 @@ def main():
     if v := os.environ.get("FRONTIER_INIT_CKPT"):
         prev = torch.load(v, map_location=device, weights_only=False)
         model.load_state_dict(prev["model"])
-        prev_steps = prev.get("log", [{}])[-1].get("step", "?") if prev.get("log") else "?"
+        prev_log = prev.get("log") or {}
+        prev_steps = (prev_log.get("steps") or ["?"])[-1] if isinstance(prev_log, dict) else "?"
         print(f"[v16] warm-started from {v} (prev ended at step {prev_steps})",
               flush=True)
 

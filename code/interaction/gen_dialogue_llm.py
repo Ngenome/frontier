@@ -45,7 +45,9 @@ from concurrent.futures import ThreadPoolExecutor
 # asks for MANY dialogues and we parse whatever fits before the token cap.
 # Truncation is fine — _parse_multi drops any incomplete trailing dialogue.
 DIALOGUES_PER_REQUEST = 12    # model under-delivers big counts of long items; ask a believable number
-MAX_TOKENS = 16384            # ~25 long (14-24 turn) dialogues fit in this
+MAX_TOKENS = 8192             # cycle-238 bench: most batches finish well under 8k.
+                              # was 16384, but the budget forced slow endpoints
+                              # to stream forever before hitting the deadline.
 RPM_LIMIT = 37                # stay safely under NVIDIA NIM's ~40 req/min
 
 # --- Provider config -------------------------------------------------------
@@ -63,7 +65,8 @@ PROVIDER_SPECS = [
          # (slower turns). Kept strong general-instruct chat models across
          # families for STYLE diversity.
          "qwen/qwen3-next-80b-a3b-instruct:free",
-         "nvidia/nemotron-3-super-120b-a12b:free",
+         # nvidia/nemotron-3-super-120b-a12b:free — dropped cycle 238 bench:
+         # every test (k=6, k=12, stream + no-stream) hit the 90s wall.
          "nvidia/nemotron-3-nano-30b-a3b:free",
          "nvidia/nemotron-nano-9b-v2:free",
          "google/gemma-4-31b-it:free",
@@ -285,8 +288,8 @@ def _save_cached_endpoints(endpoints: list[tuple]) -> None:
 
 # --- LLM calls -------------------------------------------------------------
 def _call_llm(url: str, api_key: str, model: str, messages: list,
-              max_tokens: int = MAX_TOKENS, timeout: float = 90.0,
-              deadline: float = 75.0) -> str:
+              max_tokens: int = MAX_TOKENS, timeout: float = 75.0,
+              deadline: float = 60.0) -> str:
     """Streaming chat completion, hard-bounded two ways:
       - socket `timeout`: fires if NO bytes arrive for that long (true hang)
       - `deadline`: wall-clock cap on the whole stream (slow trickle)
