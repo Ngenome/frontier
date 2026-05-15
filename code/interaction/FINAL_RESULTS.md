@@ -260,6 +260,34 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
       To get contextual replies we need the text/inner-monologue stream,
       which requires the token-rate redesign in [TOKEN_RATE_PLAN.md].
 
+21. **v16_xxxl — warm-started on 25k combined corpus** (cycle 238)
+    - Continued v16_xxl's training (no fresh re-init) on 14,527 DailyDialog
+      + 10,794 LLM (batch1-4) = 25,321 dialogues. n_buffer 170k→220k,
+      n_steps 15k (halved since warm-starting), `FRONTIER_INIT_CKPT` env
+      var added to the trainer. Final loss 0.4802 in **12.9 min** (vs
+      v16_xxl's 27.9 from-scratch).
+    - **Biggest Whisper intelligibility jump yet:**
+      | | turn agreement | Whisper logprob | best clip |
+      |---|---|---|---|
+      | v16_xl | 79.9% | -2.98 | — |
+      | v16_xxl | 83.5% | -2.73 | -0.66 |
+      | v16_xxxl | 81.4% | **-1.97** | **-0.64** |
+
+      Three of five held-out clips below -1.0: "If you plunder be keep
+      all gum is here to I" (-0.72), "That sounds really fit now. I'm
+      sturdy get a font Needle Dillnitzer" (-0.64), "Any term of Montpaw
+      can see, and their ring Ubi's there." (-0.92). Mean Whisper
+      logprob improvement of +0.76 vs v16_xxl — more than the gap
+      between v16 and v16_xl.
+    - Turn agreement slightly regressed (-2pp). The warm-start + bigger
+      corpus prioritized speech-shape fidelity over silence/active
+      separation. Comprehension still absent (audio-only architecture).
+    - **Takeaway:** warm-starting from a proven checkpoint is a major
+      throughput multiplier (2x speed, better final result). The v16
+      audio-only line is approaching individual-clip intelligibility
+      but the architecture still can't bridge to semantic context — the
+      token-rate redesign remains the blocker.
+
 ## Status: machinery works; the open problem is the text token-rate mismatch
 
 Every architectural piece from the TML-Interaction blog is implemented and tested at small scale: dMel encoder-free input, 200ms micro-turn streaming, persistent KV, **both** discrete depth-head and flow-head output, hMLP visual stem, dual-stream dialogue with turn-taking, the unified text+2-audio stack, **and the Qwen-backbone graft (v20)**.
