@@ -1,4 +1,4 @@
-# Results for Kelvin — interaction-model workstream (cycles 124-227)
+# Results for Kelvin — interaction-model workstream (cycles 124-237)
 
 **Read this first.** The detailed log is `FINAL_RESULTS.md`; this is the digest.
 
@@ -116,6 +116,36 @@ false — built an LLM dialogue generator (NVIDIA NIM, crash-safe). Generated +
 synthesized **5,452 LLM dialogues**; combined corpus is now **14,527 dialogues,
 ~150h** (up from ~79h). Data is a throughput question now, not a wall.
 
+**v16_xl + v16_xxl — scaling the audio-only line (cycles 231-237):** retrained
+v16's proven dual-stream architecture on progressively larger corpora and
+measured rigorously on the same 24-window held-out eval:
+
+| | dialogues | turn agreement | Whisper logprob |
+|---|---|---|---|
+| v16 | 3,000 | 75.9% | -3.75 |
+| v16_xl | 14,527 | 79.9% | -2.98 |
+| v16_xxl | 19,979 | **83.5%** | **-2.73** |
+
+Each +5k dialogues moved both metrics. v16_xxl produced its best two clips
+at logprob -0.66 ("Oh no, I did students now, Flee. I love from him he to
+say it.") and -0.93 — clearly approaching English shape on individual
+windows. But **the model has no comprehension** — running Whisper on user
+input vs response side-by-side reveals the response never matches the
+user's topic (user "ABC Company, my name is Lucy" → model "Oh no, I did
+students now, Flee"). Audio-only architecture has speech texture without
+semantic grounding. Confirms v20-era finding: text bridge is the missing
+piece, not just more data. Caveat: v16_xxl assistant-active dropped to
+25% (GT ~50%) — model under-generating speech, partial credit on the
++3.6pp turn-agreement gain.
+
+**OpenRouter pool expansion (cycle 236):** API-fetched 29 free models;
+added the strongest 18 chat-instruct slugs (ring-2.6-1t, gpt-oss-120b/20b,
+glm-4.5-air, hermes-3-405b, gemma-4-31b, qwen3-next-80b, nemotron-3-super-
+120b, etc.) to gen_dialogue_llm.py's pool. Live probe: **24 working
+endpoints** across NVIDIA + OpenRouter (up from 17). Batch4 (10k more
+dialogues) launched in parallel with v16_xxl training, pipelined into
+synth_watch.py — synth produces npz in real-time as text lands.
+
 ## Three independent "the model learned something" signals
 
 1. **Predictive**: top-10 next-frame accuracy 98% on held-out (v11)
@@ -150,8 +180,10 @@ returns *empty* on actual noise/silence, so this is real phoneme structure.
 1. **Token-rate redesign** — *the* blocker for coherent text/speech. Lower the
    audio frame rate (≈12-25 Hz like Moshi/GLM-4-Voice, needs a new decode path)
    or move to text-aligned tokenization (TASTE/TASLA). A real redesign.
-2. **Retrain on the 14.5k-dialogue corpus** — would help turn-taking/audio
-   (already decent); will NOT fix the text — that's the token-rate issue.
+2. **Push the audio-only line further** — v16_xl→v16_xxl already showed
+   linear gains with corpus growth. Another doubling (~40k dialogues) could
+   push individual clips into Whisper-clean territory, but still won't fix
+   comprehension. Cheap throughput win while the redesign decision matures.
 3. **VoxCeleb** — manual download, face-crop pipeline, honest multimodal.
 4. **Background reasoner** — Qwen2.5-1.5B as the async delegate. New territory.
 
