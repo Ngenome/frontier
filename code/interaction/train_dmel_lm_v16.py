@@ -144,6 +144,16 @@ def main():
                        max_seq=cfg.window).to(device).bfloat16()
     n_params = sum(p.numel() for p in model.parameters())
     print(f"[v16] model params: {n_params/1e6:.1f}M", flush=True)
+    # Warm-start: load weights from a prior ckpt before training.
+    # Use FRONTIER_INIT_CKPT=path/to/ckpt.pt to continue from there.
+    # Optimizer state is NOT loaded (we re-warmup the LR), so this is a
+    # weight-init transfer, not a true resume.
+    if v := os.environ.get("FRONTIER_INIT_CKPT"):
+        prev = torch.load(v, map_location=device, weights_only=False)
+        model.load_state_dict(prev["model"])
+        prev_steps = prev.get("log", [{}])[-1].get("step", "?") if prev.get("log") else "?"
+        print(f"[v16] warm-started from {v} (prev ended at step {prev_steps})",
+              flush=True)
 
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr,
                             weight_decay=cfg.weight_decay, betas=(0.9, 0.95))
