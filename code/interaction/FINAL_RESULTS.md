@@ -209,6 +209,38 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
       v16_xl is unambiguously better. Doesn't affect the v20 text finding
       (that's structural / token-rate), but the audio axis benefits from scale.
 
+20. **v16_xxl — audio-only on DailyDialog + LLM combined corpus** (cycle 237)
+    - Retrained v16's dual-stream architecture on 19,979 dialogues (14,527
+      DailyDialog + 5,452 LLM-generated from batches 1-3). Required two
+      plumbing fixes mid-cycle: (1) extended `dialogue_iterator` to pool
+      across multiple `data_dir`s; (2) cast the in-RAM dialogue buffer to
+      `uint8` after the 170k-window run OOM-killed at 63GB anon-rss with
+      int64 storage (dMel codes are in [0, 80), so uint8 is lossless and
+      8x cheaper). n_buffer 120k→170k, n_steps 20k→26k, ckpt_dir
+      `dmel_lm_v16_xxl`. Final training loss 0.4906 in 27.9 min on L40S.
+    - **Result: more data continues to help audio-only intelligibility.**
+      Same 24-window held-out eval, same Whisper config:
+      | | turn agreement | Whisper logprob (5 clips) |
+      |---|---|---|
+      | v16 (3k dialogues) | 75.9% | -3.75 |
+      | v16_xl (14.5k dialogues) | 79.9% | -2.98 |
+      | v16_xxl (19.9k dialogues) | **83.5%** | **-2.73** |
+    - Per-clip transcripts: v16_xxl produced two near-coherent windows
+      ("Oh no, I did students now, Flee. I love from him he to say it."
+      at logprob -0.66, and "View for the event at sea with from safe
+      for all day." at -0.93). Both per-clip logprobs are lower than
+      anything any v16-family run produced before — clearly approaching
+      intelligibility, still not there.
+    - Caveat: assistant-active fraction dropped to 25.3% (GT ~50%). The
+      model is under-generating speech; some of the turn-agreement gain
+      comes from matching silence trivially. Worth profiling before
+      crediting the +3.6pp fully.
+    - **Takeaway:** every +5k dialogues of LLM-generated data has paid
+      off on both turn-agreement and Whisper intelligibility. Linear
+      extrapolation suggests another corpus doubling could push individual
+      clips into Whisper-clean territory (logprob > -0.5), but coverage
+      of the silence/active distribution needs fixing too.
+
 ## Status: machinery works; the open problem is the text token-rate mismatch
 
 Every architectural piece from the TML-Interaction blog is implemented and tested at small scale: dMel encoder-free input, 200ms micro-turn streaming, persistent KV, **both** discrete depth-head and flow-head output, hMLP visual stem, dual-stream dialogue with turn-taking, the unified text+2-audio stack, **and the Qwen-backbone graft (v20)**.
