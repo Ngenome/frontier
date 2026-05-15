@@ -57,9 +57,29 @@ RPM_LIMIT = 37                # stay safely under NVIDIA NIM's ~40 req/min
 PROVIDER_SPECS = [
     ("openrouter", "https://openrouter.ai/api/v1/chat/completions",
      "OPENROUTER_API_KEY", [
+         # Fetched live from GET /api/v1/models with pricing==0; probe drops
+         # any that won't serve. Skipped: music (lyria), vision (vl), code-
+         # specialized (qwen3-coder), tiny (<3B), and "thinking" variants
+         # (slower turns). Kept strong general-instruct chat models across
+         # families for STYLE diversity.
+         "qwen/qwen3-next-80b-a3b-instruct:free",
+         "nvidia/nemotron-3-super-120b-a12b:free",
+         "nvidia/nemotron-3-nano-30b-a3b:free",
+         "nvidia/nemotron-nano-9b-v2:free",
+         "google/gemma-4-31b-it:free",
+         "google/gemma-4-26b-a4b-it:free",
          "meta-llama/llama-3.3-70b-instruct:free",
-         "google/gemini-2.0-flash-exp:free",
-         "qwen/qwen-2.5-72b-instruct:free",
+         "z-ai/glm-4.5-air:free",
+         "openai/gpt-oss-120b:free",
+         "openai/gpt-oss-20b:free",
+         "nousresearch/hermes-3-llama-3.1-405b:free",
+         "minimax/minimax-m2.5:free",
+         "deepseek/deepseek-v4-flash:free",
+         "inclusionai/ring-2.6-1t:free",
+         "arcee-ai/trinity-large-thinking:free",
+         "baidu/cobuddy:free",
+         "openrouter/owl-alpha",
+         "openrouter/free",
      ]),
     # Broad NVIDIA candidate list — the startup probe keeps only the ones
     # this account can actually use (a non-accessible model 402/403/404s),
