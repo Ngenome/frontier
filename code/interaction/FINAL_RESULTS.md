@@ -288,6 +288,36 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
       but the architecture still can't bridge to semantic context — the
       token-rate redesign remains the blocker.
 
+22. **v16_xxxxl + the LR-damage finding** (cycle 238)
+    - Pushed corpus to **33,796 dialogues** (14,527 DailyDialog + 19,269
+      LLM after batch4+5+5_partial+6, total LLM ~298h synth audio).
+      Two runs, identical except for warm-start peak LR:
+      | run | peak LR | turn agree | Whisper logprob | best clip |
+      |---|---|---|---|---|
+      | v16_xxxxl (default) | 3e-4 | 84.8% | -2.40 | -0.82 |
+      | v16_xxxxl_lowlr | 1e-4 | 84.3% | **-1.50** | **-0.62** |
+
+      Same data, same warm-start checkpoint, *just lower LR* — and
+      Whisper logprob jumped +0.9 (best ever, +0.47 vs the previous
+      record v16_xxxl -1.97). **4 of 5 clips below -1.0**: "Oh you
+      drink, but a Clint with friend. You does a glad stall." (-0.62),
+      "I used to crawl as in with hit look for two to look into and get
+      to see you whe" (-0.74), "No problem, everybody print out as a
+      one like Oakville Fleece at Winter." (-0.83), "They say, don't
+      mourn the lies." (-0.91).
+    - **The lesson:** warm-starting with the same LR schedule
+      (3e-4 peak, 1200-step warmup) used for from-scratch training
+      destroys some of the prior model's features before recovering.
+      The 3e-4 run saw step-0 loss 0.46 climb to 0.51 during warmup,
+      then crawl back. Lowering peak LR to 1e-4 avoided that detour and
+      preserved the prior intelligibility almost intact while still
+      learning the new data. Saved as `FRONTIER_LR` env var on the
+      trainer for any future warm-start.
+    - **Takeaway:** the v16 audio-only line is now genuinely close to
+      individual-clip intelligibility (4/5 below -1.0 logprob, best
+      clip -0.62 vs real LibriTTS reference -0.28). Comprehension still
+      requires the token-rate redesign; that's the wall.
+
 ## Status: machinery works; the open problem is the text token-rate mismatch
 
 Every architectural piece from the TML-Interaction blog is implemented and tested at small scale: dMel encoder-free input, 200ms micro-turn streaming, persistent KV, **both** discrete depth-head and flow-head output, hMLP visual stem, dual-stream dialogue with turn-taking, the unified text+2-audio stack, **and the Qwen-backbone graft (v20)**.

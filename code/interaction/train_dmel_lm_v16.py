@@ -133,6 +133,8 @@ def main():
         cfg.n_buffer = int(v)
     if v := os.environ.get("FRONTIER_N_STEPS"):
         cfg.n_steps = int(v)
+    if v := os.environ.get("FRONTIER_LR"):
+        cfg.lr = float(v)
     dmel_cfg = DMelConfig.hifigan_compatible()
     print(f"[v16] device={device} cfg={cfg}", flush=True)
     torch.manual_seed(0)
