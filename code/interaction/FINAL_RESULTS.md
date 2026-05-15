@@ -1,6 +1,6 @@
 # Final Results — Interaction-Model Workstream
 
-Sprint cycles 124-227. Started in response to Thinking Machines' May 11 2026 TML-Interaction announcement. Goal: validate the TML architectural pattern at sub-1B scale on single L40S, train from scratch, surface what works and what doesn't.
+Sprint cycles 124-235. Started in response to Thinking Machines' May 11 2026 TML-Interaction announcement. Goal: validate the TML architectural pattern at sub-1B scale on single L40S, train from scratch, surface what works and what doesn't.
 
 ## The headline
 
@@ -184,6 +184,30 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
       tokens, Hume TADA @2-3fps 1:1) all converge on fixing exactly this rate
       mismatch. The dMel frame rate is tied to the HiFi-GAN vocoder (hop=256),
       so lowering it needs a new decode path — a real redesign, not a tweak.
+
+19. **v16_xl — audio-only on the full 14.5k-dialogue corpus** (cycles 231-235)
+    - User correction (cycle ~232): "idle isn't blocked" — running well-understood
+      experiments on the bigger corpus is legitimate autonomous work, not a
+      direction call. Retrained v16's audio-only dual-stream architecture on
+      the full 14,527-dialogue corpus (~150-160h, via symlinks of the LLM npz
+      into synth_dialogue). n_buffer 16384→120000; ckpt_dir dmel_lm_v16_xl;
+      periodic atomic checkpointing every 2000 steps (cycle-226 lesson).
+    - **Result: more data helped audio-only on every measurable axis** —
+      apples-to-apples on the same 24-window held-out eval:
+      | | turn agreement | Whisper logprob (5 clips) |
+      |---|---|---|
+      | v16 (3k dialogues) | 75.9% | -3.75 |
+      | v16_xl (14.5k dialogues) | **79.9%** | **-2.98** |
+    - Per-clip transcripts: v16's mostly multilingual gibberish vs v16_xl's
+      two windows with clear English-shape ("The goal, when you're under
+      your own. Mean give off is, what did you murder...", "You're not close
+      to get what's on a sorta light you fake clocks..."). v16_xl
+      also beats v11's -3.49 (the best previous audio-only baseline).
+    - **Takeaway:** the bigger corpus genuinely improved the audio-only line.
+      An earlier "more data hurt" reading from a methodology mismatch
+      (different eval sequences) was wrong — once compared on the same eval,
+      v16_xl is unambiguously better. Doesn't affect the v20 text finding
+      (that's structural / token-rate), but the audio axis benefits from scale.
 
 ## Status: machinery works; the open problem is the text token-rate mismatch
 
