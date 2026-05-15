@@ -41,13 +41,17 @@ class TrainV16Config:
     n_heads: int = 16
     window: int = 200
     batch_size: int = 16
-    n_buffer: int = 16384
+    n_buffer: int = 120000   # was 16384 — bumped to use much more of the
+                             # 14.5k-dialogue corpus (~261k windows available);
+                             # ~30GB CPU RAM, fits comfortably in 61GB
     n_steps: int = 20000
     lr: float = 3e-4
     warmup_steps: int = 1200
     weight_decay: float = 0.1
     log_every: int = 400
-    ckpt_dir: str = "checkpoints/dmel_lm_v16"
+    ckpt_dir: str = "checkpoints/dmel_lm_v16_xl"  # _xl = retrained on the
+                                                  # full 14.5k-dialogue corpus
+                                                  # (original v16 preserved)
 
 
 class DMelLM_v15(nn.Module):
@@ -128,6 +132,17 @@ def main():
         return cfg.lr * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * progress)))
 
     os.makedirs(cfg.ckpt_dir, exist_ok=True)
+    ckpt_path = os.path.join(cfg.ckpt_dir, "ckpt.pt")
+    CKPT_EVERY = 2000  # periodic atomic checkpoint — a crash loses at most
+                       # ~this many steps, not the whole run (cycle-226 lesson)
+
+    def _save_ckpt():
+        tmp = ckpt_path + ".tmp"
+        torch.save({"model": model.state_dict(), "cfg": asdict(cfg),
+                    "dmel_cfg": asdict(dmel_cfg), "log": log,
+                    "n_params": n_params}, tmp)
+        os.replace(tmp, ckpt_path)
+
     log = {"steps": [], "loss": [], "lr": [], "tok/s": []}
     initial = None
     t_start = time.time()
@@ -161,15 +176,15 @@ def main():
                   f"(↓{drop:5.1f}%)  lr={lr:.2e}  {ts/1e6:5.2f}M tok/s", flush=True)
             losses = []
             step_t = time.time()
+        if (step + 1) % CKPT_EVERY == 0:
+            _save_ckpt()
+            print(f"[v16] checkpoint saved at step {step+1}", flush=True)
 
     total_t = time.time() - t_start
     print(f"\n[v16] DONE in {total_t/60:.1f} min", flush=True)
     print(f"[v16] final loss: {log['loss'][-1]:.4f}", flush=True)
 
-    ckpt_path = os.path.join(cfg.ckpt_dir, "ckpt.pt")
-    torch.save({"model": model.state_dict(), "cfg": asdict(cfg),
-                "dmel_cfg": asdict(dmel_cfg), "log": log, "n_params": n_params},
-               ckpt_path)
+    _save_ckpt()
     print(f"[v16] saved {ckpt_path}", flush=True)
     with open(os.path.join(cfg.ckpt_dir, "log.json"), "w") as f:
         json.dump(log, f, indent=2)
