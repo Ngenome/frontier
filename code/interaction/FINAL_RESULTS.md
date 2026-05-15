@@ -240,6 +240,25 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
       extrapolation suggests another corpus doubling could push individual
       clips into Whisper-clean territory (logprob > -0.5), but coverage
       of the silence/active distribution needs fixing too.
+    - **But — no comprehension.** Whispering both the held-out USER
+      audio and the MODEL response side-by-side reveals v16_xxl makes
+      English-shape sounds without responding to what was actually said:
+
+      | clip | user said | model response |
+      |---|---|---|
+      | win0 | "...this is the lease." | "From the moon it is, maybe Mrs Evenwarnak calculating water..." |
+      | win1 | "ABC Company, my name is Lucy. How can I help you?" | "Oh no, I did students now, Flee. I love from him he to say it." |
+      | win2 | "...have to ask you to put in some more overtime." | "N subir" |
+      | win3 | "Good morning sir. Is there a bank near here?" | "Saved by the Lunatics Told you about Celery..." |
+      | win4 | "Hello, is your company advertising for administrative assistant?" | "View for the event at sea with from safe for all day." |
+
+      The audio-only architecture has no path to semantic understanding —
+      it only learned to *make speech-shaped sounds in the right rhythm*.
+      Confirms that the v20-era finding (text bridge is the missing piece,
+      not just more data) was correct: scaling audio-only further makes
+      the speech sound more like English but can't bridge to comprehension.
+      To get contextual replies we need the text/inner-monologue stream,
+      which requires the token-rate redesign in [TOKEN_RATE_PLAN.md].
 
 ## Status: machinery works; the open problem is the text token-rate mismatch
 
