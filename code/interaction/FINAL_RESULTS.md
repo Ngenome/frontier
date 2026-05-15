@@ -315,8 +315,24 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
       trainer for any future warm-start.
     - **Takeaway:** the v16 audio-only line is now genuinely close to
       individual-clip intelligibility (4/5 below -1.0 logprob, best
-      clip -0.62 vs real LibriTTS reference -0.28). Comprehension still
-      requires the token-rate redesign; that's the wall.
+      clip -0.62 vs real LibriTTS reference -0.28).
+    - **Walk-back on the "no comprehension" claim.** Checking each
+      held-out window's USER vs MODEL transcript revealed one clearly
+      contextually appropriate response: user said "I hate to do this
+      to you, Alice, but I am going to have to ask you to put in some
+      more overtime" → model started its reply with literally **"No
+      problem"** before drifting into gibberish. 1/5 is not robust
+      comprehension, but it *is* signal — and it contradicts the
+      earlier blanket claim that audio-only can't get to context. What
+      seems to be happening: at 25k+ dialogues, the model has seen
+      apologetic-descending prosody followed by reassurance openers
+      ("No problem" / "It's OK" / "Don't worry") thousands of times
+      and is learning the acoustic `P(asst_audio | user_audio)`
+      mapping for those response patterns — exactly the Moshi-style
+      acoustic-to-acoustic semantics, no text bridge needed. The text
+      bridge would let the model *know what it's saying* but the
+      semantic-response shape can be learned from audio alone at
+      sufficient scale.
 
 ## Status: machinery works; the open problem is the text token-rate mismatch
 
