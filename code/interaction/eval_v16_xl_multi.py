@@ -14,7 +14,7 @@ from train_dmel_lm_v16 import DMelLM_v15
 from data_dialogue import dialogue_iterator
 from dmel import DMelConfig
 
-CKPT = "checkpoints/dmel_lm_v16_xl/ckpt.pt"
+DEFAULT_CKPT = "checkpoints/dmel_lm_v16_xl/ckpt.pt"
 HELDOUT = "data/synth_dialogue_heldout"
 
 
@@ -33,9 +33,16 @@ def generate_full(model, W, codes_a, temperature=0.8, device="cuda"):
 @torch.no_grad()
 def main():
     device = "cuda"
-    n_windows = int(sys.argv[1]) if len(sys.argv) > 1 else 24
+    n_windows = 24
+    ckpt = DEFAULT_CKPT
+    for a in sys.argv[1:]:
+        if a.endswith(".pt"):
+            ckpt = a
+        elif a.isdigit():
+            n_windows = int(a)
+    print(f"[eval-v16] ckpt={ckpt}  n_windows={n_windows}", flush=True)
 
-    ck = torch.load(CKPT, map_location=device, weights_only=False)
+    ck = torch.load(ckpt, map_location=device, weights_only=False)
     cfg = ck["cfg"]
     dmel_cfg = DMelConfig(**ck["dmel_cfg"])
     W = cfg["window"]
