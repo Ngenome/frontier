@@ -100,8 +100,13 @@ def fill_buffer(cfg, dmel_cfg, device):
                            dmel_cfg=dmel_cfg,
                            data_dir=dirs if len(dirs) > 1 else dirs[0])
     a_buf, b_buf = [], []
+    # Codes are dMel indices in [0, n_bins) with n_bins=80, so uint8 fits
+    # comfortably. Storing as int64 OOM-killed the 170k-window combo run
+    # (cycle 237: 63GB anon-rss vs 61GB cap); uint8 cuts buffer RAM 8x.
+    # Cast back to long at training time before embedding lookup.
     for ca, cb in it:
-        a_buf.append(ca.cpu()); b_buf.append(cb.cpu())
+        a_buf.append(ca.to(torch.uint8).cpu())
+        b_buf.append(cb.to(torch.uint8).cpu())
         if len(a_buf) >= cfg.n_buffer:
             break
         if (len(a_buf)) % 512 == 0:
@@ -110,7 +115,7 @@ def fill_buffer(cfg, dmel_cfg, device):
     a_buf = torch.stack(a_buf, dim=0)
     b_buf = torch.stack(b_buf, dim=0)
     print(f"[v16] buffer: a={tuple(a_buf.shape)} b={tuple(b_buf.shape)} "
-          f"in {time.time()-t0:.0f}s", flush=True)
+          f"dtype={a_buf.dtype} in {time.time()-t0:.0f}s", flush=True)
     return a_buf, b_buf
 
 
@@ -169,8 +174,8 @@ def main():
 
     for step in range(cfg.n_steps):
         idx = torch.randint(0, n_buffer, (cfg.batch_size,))
-        a = a_buf[idx].to(device, non_blocking=True)
-        b = b_buf[idx].to(device, non_blocking=True)
+        a = a_buf[idx].to(device, non_blocking=True).long()
+        b = b_buf[idx].to(device, non_blocking=True).long()
         lr = lr_at(step)
         for g in opt.param_groups: g["lr"] = lr
         logits = model(a, b)
