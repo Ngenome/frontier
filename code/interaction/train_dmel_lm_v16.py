@@ -52,6 +52,10 @@ class TrainV16Config:
     ckpt_dir: str = "checkpoints/dmel_lm_v16_xl"  # _xl = retrained on the
                                                   # full 14.5k-dialogue corpus
                                                   # (original v16 preserved)
+    # Comma-separated list of dirs to pool .npz from. Override via
+    # FRONTIER_DATA_DIRS so v16_xxl can train on DailyDialog + LLM corpus
+    # without forking the file.
+    data_dirs: str = "data/synth_dialogue"
 
 
 class DMelLM_v15(nn.Module):
@@ -90,8 +94,11 @@ class DMelLM_v15(nn.Module):
 def fill_buffer(cfg, dmel_cfg, device):
     print(f"[v16] filling dialogue buffer of {cfg.n_buffer} windows...", flush=True)
     t0 = time.time()
+    dirs = [d.strip() for d in cfg.data_dirs.split(",") if d.strip()]
+    print(f"[v16] data_dirs={dirs}", flush=True)
     it = dialogue_iterator(window_frames=cfg.window, device=device,
-                           dmel_cfg=dmel_cfg)
+                           dmel_cfg=dmel_cfg,
+                           data_dir=dirs if len(dirs) > 1 else dirs[0])
     a_buf, b_buf = [], []
     for ca, cb in it:
         a_buf.append(ca.cpu()); b_buf.append(cb.cpu())
@@ -110,6 +117,17 @@ def fill_buffer(cfg, dmel_cfg, device):
 def main():
     device = sys.argv[1] if len(sys.argv) > 1 else "cuda"
     cfg = TrainV16Config()
+    # Env-var overrides so v16_xxl (combo corpus) can launch without forking
+    # this file. Pass FRONTIER_DATA_DIRS as a comma-separated list and
+    # FRONTIER_CKPT_DIR to override the checkpoint output dir.
+    if v := os.environ.get("FRONTIER_DATA_DIRS"):
+        cfg.data_dirs = v
+    if v := os.environ.get("FRONTIER_CKPT_DIR"):
+        cfg.ckpt_dir = v
+    if v := os.environ.get("FRONTIER_N_BUFFER"):
+        cfg.n_buffer = int(v)
+    if v := os.environ.get("FRONTIER_N_STEPS"):
+        cfg.n_steps = int(v)
     dmel_cfg = DMelConfig.hifigan_compatible()
     print(f"[v16] device={device} cfg={cfg}", flush=True)
     torch.manual_seed(0)

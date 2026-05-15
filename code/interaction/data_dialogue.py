@@ -23,7 +23,7 @@ from dmel import DMel, DMelConfig
 
 
 def dialogue_iterator(
-    data_dir: str = "data/synth_dialogue",
+    data_dir: "str | list[str]" = "data/synth_dialogue",
     window_frames: int = 200,
     device: str = "cuda",
     dmel_cfg: Optional[DMelConfig] = None,
@@ -32,12 +32,21 @@ def dialogue_iterator(
     """Yields (dmel_a [window_frames, n_mels], dmel_b [window_frames, n_mels]).
 
     Synthetic dialogue is 24kHz; dMel wants 16kHz, so we resample.
+
+    `data_dir` may be a single path or a list of paths. When a list is
+    passed, dialogue_*.npz files are pooled across dirs (filenames collide
+    across dirs — DailyDialog and LLM both use sequential numbering — but
+    the full path keys are distinct, so pooling is safe).
     """
     dmel_cfg = dmel_cfg or DMelConfig.hifigan_compatible()
     dmel = DMel(dmel_cfg, device=device)
     resampler = torchaudio.transforms.Resample(24000, dmel_cfg.sample_rate).to(device)
 
-    files = sorted(glob.glob(os.path.join(data_dir, "dialogue_*.npz")))
+    dirs = [data_dir] if isinstance(data_dir, str) else list(data_dir)
+    files = []
+    for d in dirs:
+        files.extend(glob.glob(os.path.join(d, "dialogue_*.npz")))
+    files.sort()
     if shuffle:
         rng = np.random.default_rng(0)
         rng.shuffle(files)
