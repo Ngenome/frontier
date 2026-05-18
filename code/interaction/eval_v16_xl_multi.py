@@ -33,6 +33,10 @@ def generate_full(model, W, codes_a, temperature=0.8, device="cuda"):
 @torch.no_grad()
 def main():
     device = "cuda"
+    # Fix seed for reproducible eval (multinomial sampling otherwise gives
+    # ~1-3 point variance per run on the same ckpt — cycle 238 finding).
+    torch.manual_seed(0)
+    torch.cuda.manual_seed_all(0)
     n_windows = 24
     ckpt = DEFAULT_CKPT
     for a in sys.argv[1:]:

@@ -56,8 +56,19 @@ def dialogue_iterator(
             d = np.load(f, allow_pickle=True)
         except Exception:
             continue
-        track_a = torch.from_numpy(d["track_a"].astype(np.float32)).to(device)
-        track_b = torch.from_numpy(d["track_b"].astype(np.float32)).to(device)
+        # Audio may be stored as float32 [-1,1] (original) or int16
+        # [-32768,32767] (compressed in cycle 238 to save disk). Detect
+        # and rescale int16 back to [-1,1].
+        ta_raw = d["track_a"]
+        tb_raw = d["track_b"]
+        ta = ta_raw.astype(np.float32)
+        tb = tb_raw.astype(np.float32)
+        if ta_raw.dtype == np.int16:
+            ta = ta / 32767.0
+        if tb_raw.dtype == np.int16:
+            tb = tb / 32767.0
+        track_a = torch.from_numpy(ta).to(device)
+        track_b = torch.from_numpy(tb).to(device)
         # Resample 24k -> 16k
         track_a = resampler(track_a)
         track_b = resampler(track_b)

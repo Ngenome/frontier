@@ -135,6 +135,12 @@ def main():
         cfg.n_steps = int(v)
     if v := os.environ.get("FRONTIER_LR"):
         cfg.lr = float(v)
+    if v := os.environ.get("FRONTIER_BATCH_SIZE"):
+        cfg.batch_size = int(v)
+    if v := os.environ.get("FRONTIER_N_LAYERS"):
+        cfg.n_layers = int(v)
+    if v := os.environ.get("FRONTIER_DIM"):
+        cfg.dim = int(v)
     dmel_cfg = DMelConfig.hifigan_compatible()
     print(f"[v16] device={device} cfg={cfg}", flush=True)
     torch.manual_seed(0)

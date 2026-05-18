@@ -334,6 +334,64 @@ The model output isn't intelligible — it sounds like speech-textured babble ra
       semantic-response shape can be learned from audio alone at
       sufficient scale.
 
+23. **v16 r-series — the proper LR + scale sweep** (cycle 239, 2026-05-17)
+    - Built an LLM endpoint bench (`bench_text_gen.py`) → tuned generation
+      to 24 workers + cleaned pool: text-gen jumped from ~50 d/min to
+      ~120 d/min sustained. Generated batches 10-19 = ~45k more dialogues
+      → total LLM corpus 77,802 npz, combined with DailyDialog = 92k.
+    - Spun A10G + L4 (g6.xlarge L4 at $0.35/hr spot, $0.80 on-demand)
+      to parallelize Kokoro synth. 9-worker FP16 split-pool peaked
+      at ~265 dialogues/min combined. Then the L40S disk filled to
+      100% — compressed all npz in place float32 → int16 (data_dialogue
+      updated to detect+rescale int16), saved 414 GB without losing data.
+    - Found a **broken eval methodology**: original Whisper eval used
+      multinomial sampling with no fixed seed → 1-2 point variance per
+      run. Same ckpt evaluated -0.824, -2.698, -1.441 on three runs.
+      Fixed with `torch.manual_seed(0)` in both eval scripts.
+    - **r-series fixed-seed scoreboard** (300k buffer, 77k corpus unless
+      noted, all warm-start where noted):
+
+      | Run | Layers | Batch | LR peak | Init from | Loss | Turn | Whisper mean | Best clip |
+      |-----|---|---|---|---|---|---|---|---|
+      | r7 b320 | 16 | 320 | 1.6e-4 | v16_xxxxxl (43k) | 0.4357 | 84.1% | -1.487 | n/a |
+      | r8 b256 | 16 | 256 | 1.4e-4 | r7 (74k) | 0.4348 | 82.5% | -0.898 | -0.724 |
+      | r9 b320 | 16 | 320 | 1.6e-4 | r7 (77k) | 0.4355 | 70.5% | -1.339 | -0.613 |
+      | r10 | 16 | 320 | 5e-5 | r7 (77k) | 0.4725 | 76.0% | -0.835 | n/a |
+      | **r11** | 16 | 320 | 3e-5 | r10 (77k) | 0.4720 | 75.1% | **-0.811** | -0.761 |
+      | r12 | 16 | 320 | 2e-5 | r11 (77k) | 0.4720 | 80.1% | -3.050 | n/a |
+      | r13 (scratch) | 16 | 320 | 3e-4 | random (77k) | 0.4148 | 72.6% | -1.120 | -0.755 |
+      | r14 | 16 | 320 | 3e-5 | r13 (77k) | 0.4141 | 76.2% | -1.722 | -0.757 |
+      | r15 (scratch) | **24** | 192 | 3e-4 | random (77k) | 0.3894 | 72.6% | -1.728 | **-0.498** |
+      | r16 | 24 | 192 | 3e-5 | r15 (77k) | **0.3879** | 75.9% | -3.184 | -0.553 |
+
+    - **Key findings:**
+      1. **Mean-Whisper SOTA: r11** at -0.811 — warm-chain from r7 at
+         LR=3e-5. The cascaded low-LR-warm-start trick (r7 → r10 → r11)
+         preserved r7's "clean English shape" bias while letting the
+         model absorb more data.
+      2. **Loss does NOT correlate with Whisper-intelligibility.**
+         r16 has the lowest loss (0.3879) but Whisper -3.184. r11 has
+         worse loss (0.4720) but best Whisper. Different basins of
+         weight space; warm-start lineage encodes a Whisper-friendly
+         bias that loss alone doesn't capture.
+      3. **Bigger model (24 vs 16 layers) = wider variance.** r15/r16
+         produced the best *individual* clips ever (-0.498, -0.553) but
+         also catastrophic outliers (-5+ logprob) that wreck the mean.
+         More capacity = both higher peaks and deeper valleys.
+      4. **LR sweet spot for warm-chain is 3e-5.** Going lower (r12 at
+         2e-5) the model doesn't move enough to adapt; going higher
+         destroys the warm-start basin.
+      5. **The from-scratch lineage and warm-start lineage live in
+         different weight-space regions.** r14 (warm-chain from r13's
+         from-scratch ckpt) didn't transfer the Whisper-clean bias.
+
+    - **v16 architecture plateau hit.** Next real moves require a
+      different architecture or much more data — the token-rate
+      redesign documented in TOKEN_RATE_PLAN.md remains the
+      comprehension blocker. Best v16 mean-Whisper = r11 at -0.811;
+      best v16 single clip = r15 at -0.498 ("Now I'm doing me stock.
+      Sure, what did you know?").
+
 ## Status: machinery works; the open problem is the text token-rate mismatch
 
 Every architectural piece from the TML-Interaction blog is implemented and tested at small scale: dMel encoder-free input, 200ms micro-turn streaming, persistent KV, **both** discrete depth-head and flow-head output, hMLP visual stem, dual-stream dialogue with turn-taking, the unified text+2-audio stack, **and the Qwen-backbone graft (v20)**.
