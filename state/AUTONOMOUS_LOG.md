@@ -716,3 +716,41 @@ Documents/frontier_audio/. Best clip: win0 at seed=0 T=0.5.
 - Default eval T = 0.5 (not 0.8)
 - Always run >=4 seeds for SOTA claims
 - v18 + T=0.5 is the new audio baseline to beat
+
+### 2026-05-19 ~19:30 — r17 at T=0.5 closes the loop
+
+eval_v16_whisper_multi.py now also accepts FRONTIER_EVAL_TEMP.
+
+**r17 at T=0.5** (4 seeds, n=20 each):
+| seed | logprob |
+|---|---|
+| 0 | -0.937 |
+| 1 | -1.193 |
+| 2 | -0.894 |
+| 3 | -0.862 |
+| **mean** | **-0.972** (stdev 0.13) |
+
+**Final corrected scoreboard** at T=0.5 (the right temperature):
+| Run | T=0.5 mean | stdev | SE |
+|---|---|---|---|
+| v16_r17 (audio-only) | -0.972 | 0.13 | 0.065 |
+| **v18_text (warm r17)** | **-0.905** | 0.17 | 0.085 |
+| v19_text (warm v18 lowlr) | -0.971 | 0.08 | 0.04 |
+
+Gap analysis (v18 vs r17): 0.067 / sqrt(0.065² + 0.085²) = 0.63
+→ NOT statistically significant at n=4 seeds.
+
+**Bottom line on cycle 240**: the text channel did NOT improve audio
+intelligibility in a statistically detectable way at n=4 seeds.
+v18, v19, r17 all sit at -0.9 to -1.0 mean Whisper logprob at T=0.5.
+
+What DID move things:
+1. **T=0.5 sampling** improved everything by ~0.1-0.2 logprob
+2. **24-layer 1024-dim architecture** (vs earlier 16L) lifted us out of -2 to -3
+3. **Warm-chain r17 → v18 → v19** is roughly a wash on mean Whisper
+   but v19 has the LOWEST stdev (0.08), so most predictable.
+
+**Inner monologue itself works** — that's real and not just a metric
+question. v17/v18/v19 produce text approximately aligned with audio.
+
+**For future SOTA claims: report `mean ± stderr` across >=4 seeds at T=0.5.**

@@ -50,9 +50,10 @@ def main():
             seed = int(a.split("=", 1)[1])
         elif a.isdigit():
             n_clips = int(a)
+    temp = float(os.environ.get("FRONTIER_EVAL_TEMP", "0.8"))
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
-    print(f"[whisper-multi] ckpt={ckpt}  n_clips={n_clips}  seed={seed}", flush=True)
+    print(f"[whisper-multi] ckpt={ckpt}  n_clips={n_clips}  seed={seed}  temp={temp}", flush=True)
 
     ck = torch.load(ckpt, map_location=device, weights_only=False)
     cfg = ck["cfg"]
@@ -71,7 +72,10 @@ def main():
     np.random.default_rng(7).shuffle(files)
 
     tag = os.path.basename(os.path.dirname(ckpt))   # e.g. dmel_lm_v16_xxl
-    sub = "multi_audio" if seed == 0 else f"multi_audio_seed{seed}"
+    suffix = ""
+    if seed != 0: suffix += f"_seed{seed}"
+    if abs(temp - 0.8) > 1e-6: suffix += f"_t{temp}"
+    sub = "multi_audio" + suffix
     out_dir = os.path.join("checkpoints", tag, sub)
     os.makedirs(out_dir, exist_ok=True)
     logprobs = []
@@ -85,7 +89,7 @@ def main():
         if codes_a.size(0) < W * 2:
             continue
         codes_a = codes_a[:min(750, codes_a.size(0))]  # ~12s cap
-        gen_b = generate_full(model, W, codes_a)
+        gen_b = generate_full(model, W, codes_a, temperature=temp)
         ln_a = dmel_codes_to_hifigan_ln_mel(codes_a, dmel_cfg)
         ln_b = dmel_codes_to_hifigan_ln_mel(gen_b, dmel_cfg)
         wav_a = voc.decode_batch(ln_a.squeeze(0).float())
