@@ -574,3 +574,35 @@ Tortoise) and 4B+ deployment-time inference; marginal for Kokoro 82M
 lever for us.
 
 Pending direction call (still): stay-1B vs jump-4B vs wait-for-audio-LMs.
+
+### 2026-05-19 ~15:25 — v19_text DONE: NEW SOTA -0.747 Whisper
+Training: 177.5 min, 15k steps, batch=192, LR=3e-5 warm-chain from v18.
+Final audio loss 0.34, text loss 0.006.
+
+**Eval (n=20 fixed seed, eval_v17_text.py)**:
+- Mean: **-0.747 Whisper logprob** across 19 clips (1 clip nan — empty gen)
+- Best clip: win8 at -0.450
+- 6 clips beat -0.65 (1, 4, 7, 8, 6, 15)
+- All-time scoreboard:
+  | Run | Mean | Best | Text? |
+  |---|---|---|---|
+  | v16_r17 (24L audio-only) | -0.935 | -0.388 | NO |
+  | v18_text (warm r17) | -1.033 | -0.388 | YES |
+  | **v19_text (warm v18 LR=3e-5)** | **-0.747** | -0.450 | YES |
+
+**Key finding**: r10→r11-style warm-chain (low-LR re-train from already
+warm-started ckpt) repeats. v18→v19 at LR=3e-5 dropped mean Whisper by
+0.29 logprob while preserving text channel. This is the second strong
+empirical signal that LR=3e-5 warm-restart unlocks a better basin.
+
+**Inner monologue**: still functional, still partial overlap with audio
+(e.g. win8: "buddy meet you" → "meet .tele pom fer ance"). Quality
+similar to v18_text — not improved, but not degraded either.
+
+Ckpt: /home/ubuntu/frontier-research/checkpoints/v19_text_warm_v18_lowlr/ckpt.pt
+Audio: /home/ubuntu/frontier-research/checkpoints/v19_text_warm_v18_lowlr/multi_audio/
+
+**Possible next experiments**:
+1. v20_text = warm-chain v19 at LR=1e-5 (does the chain keep working?)
+2. v20_test = MASK asst audio during text loss → real comprehension test
+3. Bigger model warm-start v19 → v21_xxl for the audio quality push
