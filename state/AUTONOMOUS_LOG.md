@@ -556,3 +556,21 @@ Real comprehension test would MASK asst audio during text prediction. That's the
 3. If done, eval at n=20: `~/miniconda3/envs/frontier/bin/python3 code/interaction/eval_v17_text.py checkpoints/v19_text_warm_v18_lowlr/ckpt.pt 20`
 4. Ship audio if interesting.
 5. Wait for user direction on big call (stay vs Qwen-graft vs wait).
+
+### 2026-05-19 post-compaction — committed pending cycle 240 work
+4 commits landed (master):
+- efa0248: v17_text/eval_v17_text/data_dialogue_text text channel infra
+- 32e4b11: synth_watch multi-worker + FP16; gen_dialogue_llm pruned pool
+- 4219556: 17 LLM-generated dialogue batches (batches 2-20)
+- 38467f6: AUTONOMOUS_LOG + bench_text/ + llm_logs/
+
+v19_text still training (step ~7200/15000, log flushes every 400 steps,
+~0.7s/step). audio loss bouncing 0.33–0.37, no clear win over v18's
+0.34 yet. ETA finish ~30 min. Next cron fire should catch.
+
+User answered TurboQuant question: useful for big TTS (Chatterbox,
+Tortoise) and 4B+ deployment-time inference; marginal for Kokoro 82M
+(KV cache too small, compute is the bottleneck). Not a current-pipeline
+lever for us.
+
+Pending direction call (still): stay-1B vs jump-4B vs wait-for-audio-LMs.
