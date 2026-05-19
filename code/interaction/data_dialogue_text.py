@@ -49,18 +49,23 @@ def _build_asst_text_codes(transcript, timing, n_frames, fps):
 
 
 def dialogue_text_iterator(
-    data_dir: str = "data/synth_dialogue",
+    data_dir="data/synth_dialogue",
     window_frames: int = 200,
     device: str = "cuda",
     dmel_cfg: Optional[DMelConfig] = None,
     shuffle: bool = True,
 ) -> Iterator[tuple[torch.Tensor, torch.Tensor, torch.Tensor]]:
+    """data_dir: single path or list of paths (cycle 240: pool across dirs)."""
     dmel_cfg = dmel_cfg or DMelConfig.hifigan_compatible()
     dmel = DMel(dmel_cfg, device=device)
     resampler = torchaudio.transforms.Resample(24000, dmel_cfg.sample_rate).to(device)
     fps = dmel_cfg.sample_rate / dmel_cfg.hop_length  # frames per second
 
-    files = sorted(glob.glob(os.path.join(data_dir, "dialogue_*.npz")))
+    dirs = [data_dir] if isinstance(data_dir, str) else list(data_dir)
+    files = []
+    for d in dirs:
+        files.extend(glob.glob(os.path.join(d, "dialogue_*.npz")))
+    files.sort()
     if shuffle:
         np.random.default_rng(0).shuffle(files)
 
@@ -69,8 +74,17 @@ def dialogue_text_iterator(
             d = np.load(f, allow_pickle=True)
         except Exception:
             continue
-        track_a = resampler(torch.from_numpy(d["track_a"].astype(np.float32)).to(device))
-        track_b = resampler(torch.from_numpy(d["track_b"].astype(np.float32)).to(device))
+        # int16 (compressed) → rescale to [-1, 1] float32. float32 stays as-is.
+        ta_raw = d["track_a"]
+        tb_raw = d["track_b"]
+        ta = ta_raw.astype(np.float32)
+        tb = tb_raw.astype(np.float32)
+        if ta_raw.dtype == np.int16:
+            ta = ta / 32767.0
+        if tb_raw.dtype == np.int16:
+            tb = tb / 32767.0
+        track_a = resampler(torch.from_numpy(ta).to(device))
+        track_b = resampler(torch.from_numpy(tb).to(device))
         codes_a = dmel.encode(track_a)[0]
         codes_b, cont_b = dmel.encode_continuous(track_b)
         codes_b, cont_b = codes_b[0], cont_b[0]
