@@ -606,3 +606,28 @@ Audio: /home/ubuntu/frontier-research/checkpoints/v19_text_warm_v18_lowlr/multi_
 1. v20_text = warm-chain v19 at LR=1e-5 (does the chain keep working?)
 2. v20_test = MASK asst audio during text loss → real comprehension test
 3. Bigger model warm-start v19 → v21_xxl for the audio quality push
+
+### 2026-05-19 ~17:35 — v20_text DONE: chain saturated, v19 still SOTA
+Training: 118.8 min, 10k steps, batch=192, LR=1e-5 warm-chain from v19.
+Final audio loss 0.365, text loss 0.007.
+
+**Eval (n=20)**:
+- Mean: **-0.994** (worse than v19 -0.747 by 0.25)
+- BUT: two big outliers (win13 -2.078, win14 -4.270) drag the mean down.
+- Without those: ~-0.752 — essentially v19 territory.
+- Best clip: win16 at -0.481.
+
+**Conclusion**: the warm-chain trick saturated. v18→v19 at LR=3e-5 paid
+off (-1.033 → -0.747). v19→v20 at LR=1e-5 did NOT pay off — same basin,
+different outliers. The chain is not a free monotonic improvement; it's
+"escape a local plateau once" and then diminishing returns.
+
+**v19 confirmed SOTA**: -0.747 mean Whisper, n=20, with inner monologue.
+Ckpt: checkpoints/v19_text_warm_v18_lowlr/ckpt.pt
+
+**Direction calls awaiting user**:
+1. Real comprehension test: mask asst audio during text-loss-only forward
+   (architectural change — meaningful "does the text head understand vs
+   just copy chars from audio context?" experiment)
+2. Stay-1B path: more data, more training, real-time integration
+3. Jump to 4B: needs proper plan, ~$1-2K compute, H100 access
