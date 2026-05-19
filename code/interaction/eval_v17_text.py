@@ -63,11 +63,12 @@ def decode_text(text_codes):
 @torch.no_grad()
 def main():
     device = "cuda"
-    torch.manual_seed(0)
-    torch.cuda.manual_seed_all(0)
-
     ckpt = sys.argv[1] if len(sys.argv) > 1 else "checkpoints/v17_text_24l_30k/ckpt.pt"
     n_clips = int(sys.argv[2]) if len(sys.argv) > 2 else 20
+    seed = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    print(f"[eval_v17_text] ckpt={ckpt} n={n_clips} seed={seed}", flush=True)
 
     ck = torch.load(ckpt, map_location=device, weights_only=False)
     cfg = ck["cfg"]
@@ -88,7 +89,8 @@ def main():
     np.random.default_rng(7).shuffle(files)
 
     tag = os.path.basename(os.path.dirname(ckpt))
-    out_dir = os.path.join("checkpoints", tag, "multi_audio")
+    sub = "multi_audio" if seed == 0 else f"multi_audio_seed{seed}"
+    out_dir = os.path.join("checkpoints", tag, sub)
     os.makedirs(out_dir, exist_ok=True)
 
     used = 0

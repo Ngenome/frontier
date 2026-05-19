@@ -40,18 +40,19 @@ def generate_full(model, W, codes_a, temperature=0.8):
 @torch.no_grad()
 def main():
     device = "cuda"
-    # Fix seed for reproducible eval — multinomial sampling at T=0.8 had
-    # 1.9-point variance across runs of the SAME ckpt without this.
-    torch.manual_seed(0)
-    torch.cuda.manual_seed_all(0)
     ckpt = DEFAULT_CKPT
     n_clips = 5
+    seed = 0
     for a in sys.argv[1:]:
         if a.endswith(".pt"):
             ckpt = a
+        elif a.startswith("seed="):
+            seed = int(a.split("=", 1)[1])
         elif a.isdigit():
             n_clips = int(a)
-    print(f"[whisper-multi] ckpt={ckpt}  n_clips={n_clips}", flush=True)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    print(f"[whisper-multi] ckpt={ckpt}  n_clips={n_clips}  seed={seed}", flush=True)
 
     ck = torch.load(ckpt, map_location=device, weights_only=False)
     cfg = ck["cfg"]
@@ -70,7 +71,8 @@ def main():
     np.random.default_rng(7).shuffle(files)
 
     tag = os.path.basename(os.path.dirname(ckpt))   # e.g. dmel_lm_v16_xxl
-    out_dir = os.path.join("checkpoints", tag, "multi_audio")
+    sub = "multi_audio" if seed == 0 else f"multi_audio_seed{seed}"
+    out_dir = os.path.join("checkpoints", tag, sub)
     os.makedirs(out_dir, exist_ok=True)
     logprobs = []
     used = 0

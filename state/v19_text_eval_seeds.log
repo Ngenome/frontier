@@ -1,0 +1,78 @@
+=== seed=1 ===
+   whisper: ' ok are we frying your conches, King Varus if I am taking for pis for pies.'
+   inner:   'welre  frine your concies? kinc tihmlyiayihohihi,lo.h,.hwnnmh?mohdhurahol eaoo g'
+[win13] audio_lp=-0.949
+   whisper: " What is your popular shis? I'm not. Santoli, it's not Kohli."
+   inner:   "yes flroug ale neer popular shiss s'ck m lya i., h il?hiusly.w?hi ,o uar. .c hi."
+[win14] audio_lp=-0.848
+   whisper: " That's your grid. Oh, finally, you're ridden. That's all, my peace."
+   inner:   "herh t shorid  .oul sire ling yourltr,ael iti,sdadtieldl'tm abmydylmaemt"
+[win15] audio_lp=-0.627
+   whisper: " You start my keep can sweet then They'll turn here is here and I knew a sin"
+   inner:   "hellh bot knart my conswep to thinsw the then cy'bcy' .ed  d .od d. di . s. f..e"
+[win16] audio_lp=-0.807
+   whisper: ' Hingorin meal. What are white? Seneges igoyd eo.'
+   inner:   'i ben kail m ?pok a s a a '
+[win17] audio_lp=-0.802
+   whisper: ' can barely cerns with saws. A little leap, yes wheel.'
+   inner:   'a paraly. se . ea.'
+[win18] audio_lp=-0.894
+   whisper: ' Do you have your bag of hacks? How are fine if the road...'
+   inner:   "tel you lid it pefore somely , and take in goike   t.'l.yataia hlwlfia? aylilm.l"
+[win19] audio_lp=-0.708
+   whisper: ' Let me check it if you like potime, the more frackens. Rushing chill is not bad'
+   inner:   "re aly me check it fouelike put peaime the more frackins?'c.'.se.l.eae. .e.,..'e"
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.177  (real LibriTTS: -0.28)
+=== seed=2 ===
+   whisper: " In your a-vizy, Proberts, it's your rhyme. In that turning, Commo."
+   inner:   "foouast ofe visy prourds it the arrigmslbe'ls'mgm eal h.nml naemlm le,e do dm.m "
+[win13] audio_lp=-0.844
+   whisper: " Did alls of met you loot bark can I oh I'm not for it. I'd like it some tear of"
+   inner:   'bes . i lsa mat a llot i bear canlnlnnlnlnlynlndynlymiy n  nynmntdnti lddinyniwl'
+[win14] audio_lp=-4.371
+   whisper: ' Adolence and Wohty... стоитилhale Only three pages long Region Yes! HELP US ELE'
+   inner:   "hex tal's and bellte .whert drait, yo o.u.l.a.u. . w.m.owp"
+[win15] audio_lp=-3.880
+   whisper: ' Me, mayberesun, so I can scare him off, all of us? Oh, weird guy. Luckily enoug'
+   inner:   "we cow we it souresune. , buene you chof outlcd'   le u rl l l rl l ld u l a i u"
+[win16] audio_lp=-0.604
+   whisper: " I'm no mid-offal. Can you earn tall why?"
+   inner:   'yo now . mre feful.tha war in toll wh ?'
+[win17] audio_lp=-0.613
+   whisper: " I really had tried to raise them so right like they're small"
+   inner:   "oieterinly at try res thims a wi thle saoim.mldalawlmdioitayalalmclmalmlrmawt.t'"
+[win18] audio_lp=-0.485
+   whisper: " Please really for a buy, but I'm so a first."
+   inner:   'i fyone roally fro bey cubl , bely vet oul first .   .the , , sume ing a to to j'
+[win19] audio_lp=-0.843
+   whisper: " It was your ties never's is. And the Nietzscheer H. Freckle Lat size."
+   inner:   'pave . it tiy . ties never is?well i mes there reat fe recole lat slsiymlymiyhy.'
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.204  (real LibriTTS: -0.28)
+=== seed=3 ===
+   whisper: " I've got a Rome cano, what a plan is sticking with my own words, but I'm diffic"
+   inner:   'hoaghe got a rome i cad ot a pliuuouyiuiyiuiuiaeiyioaoioiuionoliowymuwiyurmwl nl'
+[win13] audio_lp=-2.560
+   whisper: ' But just to talk how the eva apostle through that soil rolls it'
+   inner:   "yeabe soust ,  how, holl ievnvdnvnvmel' sldgmv?'s a a stnlapm samcbt k vedgnawli"
+[win14] audio_lp=-0.627
+   whisper: ' Not a dork easy in work, anything here. I really dutter a say. What ever please'
+   inner:   "frave to asin work. and hing .tha sofe doter rest yl ael ' m.i w lif . yial luay"
+[win15] audio_lp=-0.823
+   whisper: ' Yes, how dutily issue, a retalkty. Hey, Pewdison, Paul it for me.'
+   inner:   "won  res , as wo tolly issue . are retalk y't e iye  ecy e . yus utrm yl ,es?ycl"
+[win16] audio_lp=-0.481
+   whisper: " They'll find Chazin. Thanks for your apps."
+   inner:   'ihe fine. cin ?llnks, fora.'
+[win17] audio_lp=-0.551
+   whisper: ' Can we left in 10? Thank you, Hamdro.'
+   inner:   "wew can weft in ,aw'ark you him him drow."
+[win18] audio_lp=-0.650
+   whisper: " We can't at please the cereals of Dizont, meow. Do you have to know that? Nate,"
+   inner:   "whas , , casse the syrious aresont . me yout 'w'ota?modh.y.dckf.mrldwahyradoymam"
+[win19] audio_lp=-0.821
+   whisper: ' And the best are made even for year. Any flud there of this are your sign.'
+   inner:   "hat' besterate em in forer.hes any  five ire a the your sgli luioaoeiuyhu.uafcuw"
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.253  (real LibriTTS: -0.28)

@@ -1,0 +1,16 @@
+=== v16_r17 seed=0 ===
+[eval-v16_xl] 20 turn-balanced held-out windows
+[eval-v16_xl] turn agreement: mean=80.3%  min=23.0%  max=100.0%  (n=20)
+[eval-v16_xl] generated assistant active: mean=27.1%  (GT was ~50% by selection)
+=== v16_r17 seed=1 ===
+[eval-v16_xl] 20 turn-balanced held-out windows
+[eval-v16_xl] turn agreement: mean=81.9%  min=9.0%  max=100.0%  (n=20)
+[eval-v16_xl] generated assistant active: mean=28.7%  (GT was ~50% by selection)
+=== v16_r17 seed=2 ===
+[eval-v16_xl] 20 turn-balanced held-out windows
+[eval-v16_xl] turn agreement: mean=76.6%  min=6.0%  max=100.0%  (n=20)
+[eval-v16_xl] generated assistant active: mean=35.3%  (GT was ~50% by selection)
+=== v16_r17 seed=3 ===
+[eval-v16_xl] 20 turn-balanced held-out windows
+[eval-v16_xl] turn agreement: mean=74.6%  min=2.0%  max=100.0%  (n=20)
+[eval-v16_xl] generated assistant active: mean=35.8%  (GT was ~50% by selection)

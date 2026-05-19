@@ -641,3 +641,37 @@ Top clips by Whisper logprob:
   win1  -0.588   "He I well, and is deliverst"
   win4  -0.604   "One get it feeling ticks will leave you ass"
   win15 -0.608   "Though, but a sable is shed. The parenting seal this means shed"
+
+### 2026-05-19 ~18:30 — METHODOLOGY CORRECTION: multi-seed Whisper eval
+Single-seed eval gives wildly misleading SOTA rankings. Re-eval at 4
+seeds shows the autoregressive sampling variance is enormous.
+
+| Run | seed 0 | seed 1 | seed 2 | seed 3 | mean | stdev |
+|---|---|---|---|---|---|---|
+| v16_r17 (audio-only) | -0.935 | -1.694 | -1.546 | -0.912 | **-1.272** | 0.40 |
+| v18_text (warm r17)  | -1.033 | -1.238 | -1.205 | -1.217 | **-1.173** | 0.09 |
+| v19_text (warm v18)  | -0.747 | -1.177 | -1.204 | -1.253 | **-1.095** | 0.23 |
+
+**Real findings**:
+- v19's -0.747 was a lucky seed; true mean is -1.095.
+- r17's -0.935 was ALSO a lucky seed; true mean is -1.272.
+- v19 > v18 > r17 in mean, but gaps (0.08, 0.10) are within stderr.
+- Inner monologue + warm-chain MIGHT be modestly helping audio, but
+  effect size is noise-level at 4 seeds. Need 8-16 seeds for confidence.
+- v18 has the LOWEST stdev (0.09) — the most stable model.
+
+**Methodology**:
+- eval_v17_text.py and eval_v16_whisper_multi.py now accept seed CLI arg
+- Default seed=0 preserves prior numbers' reproducibility
+- For SOTA claims: report mean across >=4 seeds + stdev
+- multi_audio dir uses _seed{N} suffix for seed != 0
+
+**Implications for direction**:
+- The cycle 240 text-channel push didn't actually move the audio
+  intelligibility metric in a significant way.
+- v19 → v20 warm-chain provided NO gain even at single-seed eval.
+- The audio plateau is real and is NOT being beaten by warm-chain tricks.
+- To make real progress, we need either (a) more data, (b) bigger
+  model, (c) different architecture (cross-modal attention, masked
+  audio for text loss, etc.), or (d) a different metric (mean Whisper
+  logprob is too noisy — try CER on a transcript-conditioned eval).

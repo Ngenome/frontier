@@ -1,0 +1,16 @@
+=== r17 whisper seed=0 ===
+[win19] logprob=-0.843  text: " I got the Drange or checked of Screengine. I would litter it, y'all. What can y"
+
+[summary] v16_r17_24l_30ksteps mean Whisper logprob across 20 clips: -0.935  (real LibriTTS reference: -0.28)
+=== r17 whisper seed=1 ===
+[win19] logprob=-4.365  text: ' group'
+
+[summary] v16_r17_24l_30ksteps mean Whisper logprob across 20 clips: -1.694  (real LibriTTS reference: -0.28)
+=== r17 whisper seed=2 ===
+[win19] logprob=-0.725  text: " I'm Suff Pit hour, it's a thyrancer and a like. What you do is not a part. Pour"
+
+[summary] v16_r17_24l_30ksteps mean Whisper logprob across 20 clips: -1.546  (real LibriTTS reference: -0.28)
+=== r17 whisper seed=3 ===
+[win19] logprob=-0.919  text: " You'll make sure you head Jurnus, they'll income into traits of... What you're "
+
+[summary] v16_r17_24l_30ksteps mean Whisper logprob across 20 clips: -0.912  (real LibriTTS reference: -0.28)
