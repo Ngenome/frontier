@@ -1,0 +1,18 @@
+{
+ "results": [
+  {
+   "model": "openrouter/owl-alpha",
+   "t_start": 1778927740.348927,
+   "latency_s": 60.046,
+   "status": "deadline",
+   "http_code": null,
+   "text_bytes": 3705,
+   "dialogues_parsed": 4,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "openrouter"
+  }
+ ]
+}

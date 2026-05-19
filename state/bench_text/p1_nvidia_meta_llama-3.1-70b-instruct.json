@@ -1,0 +1,18 @@
+{
+ "results": [
+  {
+   "model": "meta/llama-3.1-70b-instruct",
+   "t_start": 1778927906.1582892,
+   "latency_s": 60.581,
+   "status": "deadline",
+   "http_code": null,
+   "text_bytes": 493,
+   "dialogues_parsed": 0,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "nvidia"
+  }
+ ]
+}

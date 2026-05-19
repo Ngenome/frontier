@@ -1,0 +1,18 @@
+{
+ "results": [
+  {
+   "model": "minimax/minimax-m2.5:free",
+   "t_start": 1778927497.7760308,
+   "latency_s": 60.031,
+   "status": "deadline",
+   "http_code": null,
+   "text_bytes": 4744,
+   "dialogues_parsed": 4,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "openrouter"
+  }
+ ]
+}

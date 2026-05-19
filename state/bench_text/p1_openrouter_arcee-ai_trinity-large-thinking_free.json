@@ -1,0 +1,32 @@
+{
+ "results": [
+  {
+   "model": "arcee-ai/trinity-large-thinking:free",
+   "t_start": 1778927639.8747885,
+   "latency_s": 24.972,
+   "status": "ok",
+   "http_code": null,
+   "text_bytes": 8778,
+   "dialogues_parsed": 7,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "openrouter"
+  },
+  {
+   "model": "arcee-ai/trinity-large-thinking:free",
+   "t_start": 1778927664.8467479,
+   "latency_s": 31.762,
+   "status": "ok",
+   "http_code": null,
+   "text_bytes": 9183,
+   "dialogues_parsed": 4,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "openrouter"
+  }
+ ]
+}

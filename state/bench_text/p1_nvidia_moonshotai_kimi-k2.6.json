@@ -1,0 +1,18 @@
+{
+ "results": [
+  {
+   "model": "moonshotai/kimi-k2.6",
+   "t_start": 1778928361.09029,
+   "latency_s": 60.071,
+   "status": "deadline",
+   "http_code": null,
+   "text_bytes": 2743,
+   "dialogues_parsed": 2,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "nvidia"
+  }
+ ]
+}

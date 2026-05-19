@@ -1,0 +1,32 @@
+{
+ "results": [
+  {
+   "model": "nvidia/nemotron-3-nano-30b-a3b:free",
+   "t_start": 1778927072.3084815,
+   "latency_s": 29.877,
+   "status": "ok",
+   "http_code": null,
+   "text_bytes": 7817,
+   "dialogues_parsed": 8,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "openrouter"
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-30b-a3b:free",
+   "t_start": 1778927102.1853056,
+   "latency_s": 38.517,
+   "status": "ok",
+   "http_code": null,
+   "text_bytes": 7128,
+   "dialogues_parsed": 8,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "openrouter"
+  }
+ ]
+}

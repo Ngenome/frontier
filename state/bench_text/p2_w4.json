@@ -1,0 +1,74 @@
+{
+ "results": [
+  {
+   "model": "meta/llama-4-maverick-17b-128e-instruct",
+   "t_start": 1778928977.5050638,
+   "latency_s": 49.044,
+   "status": "ok",
+   "http_code": null,
+   "text_bytes": 8389,
+   "dialogues_parsed": 8,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 1,
+   "provider": "nvidia"
+  },
+  {
+   "model": "z-ai/glm-4.5-air:free",
+   "t_start": 1778928977.5057862,
+   "latency_s": 60.002,
+   "status": "deadline",
+   "http_code": null,
+   "text_bytes": 0,
+   "dialogues_parsed": 0,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 2,
+   "provider": "openrouter"
+  },
+  {
+   "model": "baidu/cobuddy:free",
+   "t_start": 1778928977.5042493,
+   "latency_s": 60.879,
+   "status": "deadline",
+   "http_code": null,
+   "text_bytes": 2497,
+   "dialogues_parsed": 2,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "openrouter"
+  },
+  {
+   "model": "meta/llama-3.3-70b-instruct",
+   "t_start": 1778928977.5065203,
+   "latency_s": 61.18,
+   "status": "deadline",
+   "http_code": null,
+   "text_bytes": 7632,
+   "dialogues_parsed": 6,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 3,
+   "provider": "nvidia"
+  },
+  {
+   "model": "nvidia/nemotron-nano-9b-v2:free",
+   "t_start": 1778929026.5496802,
+   "latency_s": 60.107,
+   "status": "deadline",
+   "http_code": null,
+   "text_bytes": 0,
+   "dialogues_parsed": 0,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 1,
+   "provider": "openrouter"
+  }
+ ]
+}

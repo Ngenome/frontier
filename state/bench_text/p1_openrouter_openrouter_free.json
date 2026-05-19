@@ -1,0 +1,18 @@
+{
+ "results": [
+  {
+   "model": "openrouter/free",
+   "t_start": 1778927800.396125,
+   "latency_s": 45.375,
+   "status": "ok",
+   "http_code": null,
+   "text_bytes": 7748,
+   "dialogues_parsed": 8,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "openrouter"
+  }
+ ]
+}

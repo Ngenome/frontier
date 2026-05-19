@@ -1,0 +1,18 @@
+{
+ "results": [
+  {
+   "model": "baidu/cobuddy:free",
+   "t_start": 1778927696.6097565,
+   "latency_s": 43.738,
+   "status": "ok",
+   "http_code": null,
+   "text_bytes": 11897,
+   "dialogues_parsed": 8,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "openrouter"
+  }
+ ]
+}

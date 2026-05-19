@@ -1,0 +1,18 @@
+{
+ "results": [
+  {
+   "model": "mistralai/mixtral-8x7b-instruct-v0.1",
+   "t_start": 1778928128.395229,
+   "latency_s": 47.744,
+   "status": "ok",
+   "http_code": null,
+   "text_bytes": 4415,
+   "dialogues_parsed": 7,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "nvidia"
+  }
+ ]
+}

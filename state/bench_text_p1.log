@@ -1,0 +1,232 @@
+== Phase 1: per-endpoint sustained rate (1 worker, 30s each) ==
+== 23 endpoints ==
+
+>> openrouter nvidia/nemotron-3-nano-30b-a3b:free
+
+[p1_openrouter_nvidia_nemotron-3-nano-30b-a3b_free] 30s, 2 requests, 4.0 req/min, 16 dialogues, 32.0 d/min
+  status: {'ok': 2}
+  ok+parse: 2/2 = 100%; avg ok latency 34.2s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+     32.0    16     2     0    0    0   34.2  openrouter:nvidia/nemotron-3-nano-30b-a3b:free
+
+>> openrouter nvidia/nemotron-nano-9b-v2:free
+
+[p1_openrouter_nvidia_nemotron-nano-9b-v2_free] 30s, 1 requests, 2.0 req/min, 7 dialogues, 14.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+     14.0     7     1     0    0    0    0.0  openrouter:nvidia/nemotron-nano-9b-v2:free
+
+>> openrouter google/gemma-4-31b-it:free
+
+[p1_openrouter_google_gemma-4-31b-it_free] 30s, 1 requests, 2.0 req/min, 6 dialogues, 12.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+     12.0     6     1     0    0    0    0.0  openrouter:google/gemma-4-31b-it:free
+
+>> openrouter google/gemma-4-26b-a4b-it:free
+
+[p1_openrouter_google_gemma-4-26b-a4b-it_free] 30s, 1 requests, 2.0 req/min, 8 dialogues, 16.0 d/min
+  status: {'ok': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 56.1s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+     16.0     8     1     0    0    0   56.1  openrouter:google/gemma-4-26b-a4b-it:free
+
+>> openrouter z-ai/glm-4.5-air:free
+
+[p1_openrouter_z-ai_glm-4.5-air_free] 30s, 1 requests, 2.0 req/min, 0 dialogues, 0.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 0/1 = 0%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+      0.0     0     1     0    0    0    0.0  openrouter:z-ai/glm-4.5-air:free
+
+>> openrouter openai/gpt-oss-120b:free
+
+[p1_openrouter_openai_gpt-oss-120b_free] 30s, 1 requests, 2.0 req/min, 3 dialogues, 6.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+      6.0     3     1     0    0    0    0.0  openrouter:openai/gpt-oss-120b:free
+
+>> openrouter openai/gpt-oss-20b:free
+
+[p1_openrouter_openai_gpt-oss-20b_free] 30s, 1 requests, 2.0 req/min, 4 dialogues, 8.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+      8.0     4     1     0    0    0    0.0  openrouter:openai/gpt-oss-20b:free
+
+>> openrouter minimax/minimax-m2.5:free
+
+[p1_openrouter_minimax_minimax-m2.5_free] 30s, 1 requests, 2.0 req/min, 4 dialogues, 8.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+      8.0     4     1     0    0    0    0.0  openrouter:minimax/minimax-m2.5:free
+
+>> openrouter deepseek/deepseek-v4-flash:free
+
+[p1_openrouter_deepseek_deepseek-v4-flash_free] 30s, 13 requests, 26.0 req/min, 1 dialogues, 2.0 d/min
+  status: {'http_429': 12, 'deadline': 1}
+  ok+parse: 1/13 = 8%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+      2.0     1    13    12    0    0    0.0  openrouter:deepseek/deepseek-v4-flash:free
+
+>> openrouter arcee-ai/trinity-large-thinking:free
+
+[p1_openrouter_arcee-ai_trinity-large-thinking_free] 30s, 2 requests, 4.0 req/min, 11 dialogues, 22.0 d/min
+  status: {'ok': 2}
+  ok+parse: 2/2 = 100%; avg ok latency 28.4s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+     22.0    11     2     0    0    0   28.4  openrouter:arcee-ai/trinity-large-thinking:free
+
+>> openrouter baidu/cobuddy:free
+
+[p1_openrouter_baidu_cobuddy_free] 30s, 1 requests, 2.0 req/min, 8 dialogues, 16.0 d/min
+  status: {'ok': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 43.7s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+     16.0     8     1     0    0    0   43.7  openrouter:baidu/cobuddy:free
+
+>> openrouter openrouter/owl-alpha
+
+[p1_openrouter_openrouter_owl-alpha] 30s, 1 requests, 2.0 req/min, 4 dialogues, 8.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+      8.0     4     1     0    0    0    0.0  openrouter:openrouter/owl-alpha
+
+>> openrouter openrouter/free
+
+[p1_openrouter_openrouter_free] 30s, 1 requests, 2.0 req/min, 8 dialogues, 16.0 d/min
+  status: {'ok': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 45.4s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+     16.0     8     1     0    0    0   45.4  openrouter:openrouter/free
+
+>> nvidia meta/llama-3.3-70b-instruct
+
+[p1_nvidia_meta_llama-3.3-70b-instruct] 30s, 1 requests, 2.0 req/min, 5 dialogues, 10.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+     10.0     5     1     0    0    0    0.0  nvidia:meta/llama-3.3-70b-instruct
+
+>> nvidia meta/llama-3.1-70b-instruct
+
+[p1_nvidia_meta_llama-3.1-70b-instruct] 30s, 1 requests, 2.0 req/min, 0 dialogues, 0.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 0/1 = 0%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+      0.0     0     1     0    0    0    0.0  nvidia:meta/llama-3.1-70b-instruct
+
+>> nvidia meta/llama-3.1-8b-instruct
+
+[p1_nvidia_meta_llama-3.1-8b-instruct] 30s, 2 requests, 4.0 req/min, 12 dialogues, 24.0 d/min
+  status: {'ok': 2}
+  ok+parse: 2/2 = 100%; avg ok latency 31.6s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+     24.0    12     2     0    0    0   31.6  nvidia:meta/llama-3.1-8b-instruct
+
+>> nvidia meta/llama-4-maverick-17b-128e-instruct
+
+[p1_nvidia_meta_llama-4-maverick-17b-128e-instruct] 30s, 1 requests, 2.0 req/min, 8 dialogues, 16.0 d/min
+  status: {'ok': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 43.4s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+     16.0     8     1     0    0    0   43.4  nvidia:meta/llama-4-maverick-17b-128e-instruct
+
+>> nvidia mistralai/mixtral-8x22b-instruct-v0.1
+
+[p1_nvidia_mistralai_mixtral-8x22b-instruct-v0.1] 30s, 2 requests, 4.0 req/min, 16 dialogues, 32.0 d/min
+  status: {'ok': 2}
+  ok+parse: 2/2 = 100%; avg ok latency 27.5s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+     32.0    16     2     0    0    0   27.5  nvidia:mistralai/mixtral-8x22b-instruct-v0.1
+
+>> nvidia mistralai/mixtral-8x7b-instruct-v0.1
+
+[p1_nvidia_mistralai_mixtral-8x7b-instruct-v0.1] 30s, 1 requests, 2.0 req/min, 7 dialogues, 14.0 d/min
+  status: {'ok': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 47.7s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+     14.0     7     1     0    0    0   47.7  nvidia:mistralai/mixtral-8x7b-instruct-v0.1
+
+>> nvidia mistralai/ministral-14b-instruct-2512
+
+[p1_nvidia_mistralai_ministral-14b-instruct-2512] 30s, 1 requests, 2.0 req/min, 0 dialogues, 0.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 0/1 = 0%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+      0.0     0     1     0    0    0    0.0  nvidia:mistralai/ministral-14b-instruct-2512
+
+>> nvidia qwen/qwen3-next-80b-a3b-instruct
+
+[p1_nvidia_qwen_qwen3-next-80b-a3b-instruct] 30s, 1 requests, 2.0 req/min, 0 dialogues, 0.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 0/1 = 0%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+      0.0     0     1     0    0    0    0.0  nvidia:qwen/qwen3-next-80b-a3b-instruct
+
+>> nvidia nvidia/llama-3.3-nemotron-super-49b-v1.5
+
+[p1_nvidia_nvidia_llama-3.3-nemotron-super-49b-v1.5] 30s, 1 requests, 2.0 req/min, 0 dialogues, 0.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 0/1 = 0%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+      0.0     0     1     0    0    0    0.0  nvidia:nvidia/llama-3.3-nemotron-super-49b-v1.5
+
+>> nvidia moonshotai/kimi-k2.6
+
+[p1_nvidia_moonshotai_kimi-k2.6] 30s, 1 requests, 2.0 req/min, 2 dialogues, 4.0 d/min
+  status: {'deadline': 1}
+  ok+parse: 1/1 = 100%; avg ok latency 0.0s
+
+  per endpoint:
+    d/min     d     n   429   TO  err    lat  endpoint
+      4.0     2     1     0    0    0    0.0  nvidia:moonshotai/kimi-k2.6

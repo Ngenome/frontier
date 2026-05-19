@@ -1,0 +1,18 @@
+{
+ "results": [
+  {
+   "model": "openai/gpt-oss-120b:free",
+   "t_start": 1778927377.7289271,
+   "latency_s": 60.024,
+   "status": "deadline",
+   "http_code": null,
+   "text_bytes": 3187,
+   "dialogues_parsed": 3,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "openrouter"
+  }
+ ]
+}

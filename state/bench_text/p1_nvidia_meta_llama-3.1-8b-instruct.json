@@ -1,0 +1,32 @@
+{
+ "results": [
+  {
+   "model": "meta/llama-3.1-8b-instruct",
+   "t_start": 1778927966.739955,
+   "latency_s": 28.265,
+   "status": "ok",
+   "http_code": null,
+   "text_bytes": 11785,
+   "dialogues_parsed": 9,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "nvidia"
+  },
+  {
+   "model": "meta/llama-3.1-8b-instruct",
+   "t_start": 1778927995.0056388,
+   "latency_s": 34.93,
+   "status": "ok",
+   "http_code": null,
+   "text_bytes": 13850,
+   "dialogues_parsed": 3,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "nvidia"
+  }
+ ]
+}

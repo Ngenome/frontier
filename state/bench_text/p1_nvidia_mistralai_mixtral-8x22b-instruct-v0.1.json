@@ -1,0 +1,32 @@
+{
+ "results": [
+  {
+   "model": "mistralai/mixtral-8x22b-instruct-v0.1",
+   "t_start": 1778928073.3293002,
+   "latency_s": 24.388,
+   "status": "ok",
+   "http_code": null,
+   "text_bytes": 4705,
+   "dialogues_parsed": 8,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "nvidia"
+  },
+  {
+   "model": "mistralai/mixtral-8x22b-instruct-v0.1",
+   "t_start": 1778928097.7169898,
+   "latency_s": 30.677,
+   "status": "ok",
+   "http_code": null,
+   "text_bytes": 6904,
+   "dialogues_parsed": 8,
+   "k": 8,
+   "stream": true,
+   "err": null,
+   "worker": 0,
+   "provider": "nvidia"
+  }
+ ]
+}
