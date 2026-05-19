@@ -631,3 +631,13 @@ Ckpt: checkpoints/v19_text_warm_v18_lowlr/ckpt.pt
    just copy chars from audio context?" experiment)
 2. Stay-1B path: more data, more training, real-time integration
 3. Jump to 4B: needs proper plan, ~$1-2K compute, H100 access
+
+### 2026-05-19 ~17:45 — v19 audio shipped to local
+60 wavs (user/gen/mixed × 20 clips) at
+/mnt/c/Users/Kelvin/Documents/frontier_audio/v19_text_warm_v18_lowlr/
+Top clips by Whisper logprob:
+  win8  -0.450   "And it too, buddy meet you. It's mud friend so fix on weekend"
+  win7  -0.519   "I'll sum it due, it's actually in set of tation"
+  win1  -0.588   "He I well, and is deliverst"
+  win4  -0.604   "One get it feeling ticks will leave you ass"
+  win15 -0.608   "Though, but a sable is shed. The parenting seal this means shed"
