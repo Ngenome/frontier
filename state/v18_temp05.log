@@ -1,0 +1,12 @@
+=== v18 T=0.5 seed=0 ===
+
+[summary] v18_text_warm_r17 audio Whisper logprob across 20 clips: -0.719  (real LibriTTS: -0.28)
+=== v18 T=0.5 seed=1 ===
+
+[summary] v18_text_warm_r17 audio Whisper logprob across 20 clips: -0.804  (real LibriTTS: -0.28)
+=== v18 T=0.5 seed=2 ===
+
+[summary] v18_text_warm_r17 audio Whisper logprob across 20 clips: -1.107  (real LibriTTS: -0.28)
+=== v18 T=0.5 seed=3 ===
+
+[summary] v18_text_warm_r17 audio Whisper logprob across 20 clips: -0.990  (real LibriTTS: -0.28)

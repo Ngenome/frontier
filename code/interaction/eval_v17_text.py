@@ -66,9 +66,10 @@ def main():
     ckpt = sys.argv[1] if len(sys.argv) > 1 else "checkpoints/v17_text_24l_30k/ckpt.pt"
     n_clips = int(sys.argv[2]) if len(sys.argv) > 2 else 20
     seed = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+    temp = float(os.environ.get("FRONTIER_EVAL_TEMP", "0.8"))
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
-    print(f"[eval_v17_text] ckpt={ckpt} n={n_clips} seed={seed}", flush=True)
+    print(f"[eval_v17_text] ckpt={ckpt} n={n_clips} seed={seed} temp={temp}", flush=True)
 
     ck = torch.load(ckpt, map_location=device, weights_only=False)
     cfg = ck["cfg"]
@@ -89,7 +90,10 @@ def main():
     np.random.default_rng(7).shuffle(files)
 
     tag = os.path.basename(os.path.dirname(ckpt))
-    sub = "multi_audio" if seed == 0 else f"multi_audio_seed{seed}"
+    suffix = ""
+    if seed != 0: suffix += f"_seed{seed}"
+    if abs(temp - 0.8) > 1e-6: suffix += f"_t{temp}"
+    sub = "multi_audio" + suffix
     out_dir = os.path.join("checkpoints", tag, sub)
     os.makedirs(out_dir, exist_ok=True)
 
@@ -107,7 +111,7 @@ def main():
         if codes_a.size(0) < W * 2:
             continue
         codes_a = codes_a[:min(750, codes_a.size(0))]
-        gen_b, text_b = generate_full(model, W, codes_a)
+        gen_b, text_b = generate_full(model, W, codes_a, temperature=temp)
         ln_b = dmel_codes_to_hifigan_ln_mel(gen_b, dmel_cfg)
         wav_b = voc.decode_batch(ln_b.squeeze(0).float())
         wav_b = (wav_b.squeeze(1) if wav_b.dim() == 3 else wav_b).cpu().float()

@@ -675,3 +675,44 @@ seeds shows the autoregressive sampling variance is enormous.
   model, (c) different architecture (cross-modal attention, masked
   audio for text loss, etc.), or (d) a different metric (mean Whisper
   logprob is too noisy — try CER on a transcript-conditioned eval).
+
+### 2026-05-19 ~19:00 — temperature sweep + v18 reclaims SOTA at T=0.5
+
+**v19 temp sweep** (4 seeds each, n=20 each):
+| T | s0 | s1 | s2 | s3 | mean | stdev |
+|---|---|---|---|---|---|---|
+| 0.3 | -0.851 | -0.829 | -1.196 | -1.412 | -1.072 | 0.29 |
+| **0.5** | -1.052 | -0.868 | -1.009 | -0.955 | **-0.971** | **0.08** |
+| 0.8 | -0.747 | -1.177 | -1.204 | -1.253 | -1.095 | 0.23 |
+| 1.0 | -1.230 | -1.287 | -1.496 | -1.081 | -1.274 | 0.17 |
+
+**T=0.5 wins decisively** on v19: mean -0.971 (0.124 better than T=0.8
+default) AND stdev 1/3 as large. T=0.3 (too greedy) has high variance.
+T=1.0 (too random) has low mean.
+
+**v18 at T=0.5** (4 seeds, n=20 each):
+| seed | logprob |
+|---|---|
+| 0 | **-0.719** (best single-seed ever) |
+| 1 | -0.804 |
+| 2 | -1.107 |
+| 3 | -0.990 |
+| **mean** | **-0.905** (stdev 0.17) |
+
+**Corrected scoreboard** at optimal T=0.5:
+| Run | T=0.5 mean | T=0.5 stdev |
+|---|---|---|
+| **v18_text (warm r17)** | **-0.905** | 0.17 |
+| v19_text (warm v18 lowlr) | -0.971 | 0.08 |
+
+**v18 IS the SOTA**, not v19. The warm-chain v18→v19 didn't help; it
+likely traded mean for stability (lower stdev). The cycle-240 narrative
+"v19 best, v20 saturated" was driven by lucky seeds + suboptimal T.
+
+**Audio shipped (in progress)**: v18_text_warm_r17_t0.5_seed0 to
+Documents/frontier_audio/. Best clip: win0 at seed=0 T=0.5.
+
+**Methodology going forward**:
+- Default eval T = 0.5 (not 0.8)
+- Always run >=4 seeds for SOTA claims
+- v18 + T=0.5 is the new audio baseline to beat

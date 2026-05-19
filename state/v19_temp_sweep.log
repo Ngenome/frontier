@@ -1,0 +1,48 @@
+=== v19 T=0.3 seed=0 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -0.851  (real LibriTTS: -0.28)
+=== v19 T=0.3 seed=1 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -0.829  (real LibriTTS: -0.28)
+=== v19 T=0.3 seed=2 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.196  (real LibriTTS: -0.28)
+=== v19 T=0.3 seed=3 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.412  (real LibriTTS: -0.28)
+=== v19 T=0.5 seed=0 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.052  (real LibriTTS: -0.28)
+=== v19 T=0.5 seed=1 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -0.868  (real LibriTTS: -0.28)
+=== v19 T=0.5 seed=2 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.009  (real LibriTTS: -0.28)
+=== v19 T=0.5 seed=3 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 19 clips: -0.955  (real LibriTTS: -0.28)
+=== v19 T=0.8 seed=0 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 19 clips: -0.747  (real LibriTTS: -0.28)
+=== v19 T=0.8 seed=1 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.177  (real LibriTTS: -0.28)
+=== v19 T=0.8 seed=2 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.204  (real LibriTTS: -0.28)
+=== v19 T=0.8 seed=3 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.253  (real LibriTTS: -0.28)
+=== v19 T=1.0 seed=0 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.230  (real LibriTTS: -0.28)
+=== v19 T=1.0 seed=1 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 19 clips: -1.287  (real LibriTTS: -0.28)
+=== v19 T=1.0 seed=2 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.496  (real LibriTTS: -0.28)
+=== v19 T=1.0 seed=3 ===
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.081  (real LibriTTS: -0.28)
