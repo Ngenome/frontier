@@ -48,7 +48,13 @@ DIALOGUES_PER_REQUEST = 12    # model under-delivers big counts of long items; a
 MAX_TOKENS = 8192             # cycle-238 bench: most batches finish well under 8k.
                               # was 16384, but the budget forced slow endpoints
                               # to stream forever before hitting the deadline.
-RPM_LIMIT = 37                # stay safely under NVIDIA NIM's ~40 req/min
+RPM_LIMIT = 200               # cycle-238 bench (phase 2): 24 workers
+                              # sustain ~36 req/min total without hammering
+                              # any single model into 429s. 200 gives plenty
+                              # of headroom for bursty starts. The real cap
+                              # is per-model on OpenRouter (~20 RPM/model),
+                              # which workers self-distribute by picking
+                              # endpoints randomly.
 
 # --- Provider config -------------------------------------------------------
 # Model slugs and free-tier availability churn; a startup probe drops dead
@@ -64,25 +70,23 @@ PROVIDER_SPECS = [
          # specialized (qwen3-coder), tiny (<3B), and "thinking" variants
          # (slower turns). Kept strong general-instruct chat models across
          # families for STYLE diversity.
-         "qwen/qwen3-next-80b-a3b-instruct:free",
-         # nvidia/nemotron-3-super-120b-a12b:free — dropped cycle 238 bench:
-         # every test (k=6, k=12, stream + no-stream) hit the 90s wall.
-         "nvidia/nemotron-3-nano-30b-a3b:free",
-         "nvidia/nemotron-nano-9b-v2:free",
-         "google/gemma-4-31b-it:free",
-         "google/gemma-4-26b-a4b-it:free",
-         "meta-llama/llama-3.3-70b-instruct:free",
-         "z-ai/glm-4.5-air:free",
-         "openai/gpt-oss-120b:free",
-         "openai/gpt-oss-20b:free",
+         # cycle-238 bench, phase 1: kept endpoints with >=12 d/min single-
+         # worker and no 429 floods. Dropped: qwen3-next-80b (0 d, timeouts),
+         # glm-4.5-air (0 d), deepseek-v4-flash (12/13 reqs 429'd), minimax
+         # (slow, 0d), nemotron-3-super-120b (90s wall — earlier drop).
+         "nvidia/nemotron-3-nano-30b-a3b:free",      # 32 d/min — top tier
+         "nvidia/nemotron-nano-9b-v2:free",          # 14
+         "google/gemma-4-31b-it:free",               # 12
+         "google/gemma-4-26b-a4b-it:free",           # 16
+         "meta-llama/llama-3.3-70b-instruct:free",   # 10 (slow but produces)
+         "openai/gpt-oss-120b:free",                 # 6
+         "openai/gpt-oss-20b:free",                  # 8
          "nousresearch/hermes-3-llama-3.1-405b:free",
-         "minimax/minimax-m2.5:free",
-         "deepseek/deepseek-v4-flash:free",
          "inclusionai/ring-2.6-1t:free",
-         "arcee-ai/trinity-large-thinking:free",
-         "baidu/cobuddy:free",
-         "openrouter/owl-alpha",
-         "openrouter/free",
+         "arcee-ai/trinity-large-thinking:free",     # 22
+         "baidu/cobuddy:free",                       # 16
+         "openrouter/owl-alpha",                     # 8
+         "openrouter/free",                          # 16
      ]),
     # Broad NVIDIA candidate list — the startup probe keeps only the ones
     # this account can actually use (a non-accessible model 402/403/404s),
@@ -90,24 +94,23 @@ PROVIDER_SPECS = [
     # GET /v1/models; the probe sorts out which respond.
     ("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions",
      "NVIDIA_API_KEY", [
-         "meta/llama-3.3-70b-instruct",
-         "meta/llama-3.1-70b-instruct",
-         "meta/llama-3.1-8b-instruct",
-         "meta/llama-4-maverick-17b-128e-instruct",
-         "mistralai/mixtral-8x22b-instruct-v0.1",
-         "mistralai/mixtral-8x7b-instruct-v0.1",
+         # cycle-238 bench phase 1 — kept models that completed >=10 d/min;
+         # dropped llama-3.1-70b, qwen3-next, ministral-14b, nemotron-super-49b
+         # (all 0 dialogues / timeouts).
+         "meta/llama-3.3-70b-instruct",              # 10
+         "meta/llama-3.1-8b-instruct",               # 24
+         "meta/llama-4-maverick-17b-128e-instruct",  # 16
+         "mistralai/mixtral-8x22b-instruct-v0.1",    # 32 — top tier
+         "mistralai/mixtral-8x7b-instruct-v0.1",     # 14
+         "bytedance/seed-oss-36b-instruct",          # produces some
+         "moonshotai/kimi-k2.6",                     # 4 (kept for diversity)
+         "abacusai/dracarys-llama-3.1-70b-instruct", # produces some
+         # Probe-only candidates (these stay in to find any newly-fast model
+         # the probe may re-discover next refresh; if they're dead they get
+         # dropped at probe time anyway):
          "mistralai/mistral-7b-instruct-v0.3",
-         "mistralai/ministral-14b-instruct-2512",
-         "qwen/qwen3-next-80b-a3b-instruct",
-         "nvidia/llama-3.3-nemotron-super-49b-v1.5",
-         "nvidia/llama-3.1-nemotron-70b-instruct",
-         "bytedance/seed-oss-36b-instruct",
-         "moonshotai/kimi-k2.6",
          "google/gemma-3-12b-it",
          "google/gemma-4-31b-it",
-         "deepseek-ai/deepseek-v4-flash",
-         "ai21labs/jamba-1.5-large-instruct",
-         "abacusai/dracarys-llama-3.1-70b-instruct",
          "nv-mistralai/mistral-nemo-12b-instruct",
      ]),
 ]
