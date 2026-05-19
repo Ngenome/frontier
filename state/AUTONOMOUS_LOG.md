@@ -754,3 +754,35 @@ What DID move things:
 question. v17/v18/v19 produce text approximately aligned with audio.
 
 **For future SOTA claims: report `mean ± stderr` across >=4 seeds at T=0.5.**
+
+### 2026-05-19 ~20:00 — n=8 seed expansion confirms: text channel ≈ audio-only
+
+Doubled n=4 → n=8 seeds at T=0.5 for both v18 and r17:
+
+**v18_text at T=0.5, n=8 seeds:**
+seeds 0-7: -0.719, -0.804, -1.107, -0.990, -1.285, -0.956, -0.924, -0.885
+mean **-0.959**, stdev 0.176, SE 0.062
+
+**v16_r17 at T=0.5, n=8 seeds:**
+seeds 0-7: -0.937, -1.193, -0.894, -0.862, -1.286, -0.760, -1.109, -1.202
+mean **-1.030**, stdev 0.191, SE 0.068
+
+Gap analysis:
+  v18 vs r17 gap: 0.071
+  SE_gap: sqrt(0.062² + 0.068²) = 0.092
+  t-stat: 0.77  → p ~ 0.45, NOT significant
+
+**Final cycle-240 verdict**: at the right temperature (T=0.5) and with
+proper multi-seed eval (n=8), the text channel does NOT measurably
+improve audio intelligibility. v18 nominal mean slightly better than
+r17 but gap is well within sampling noise.
+
+What we DO have:
+- Working inner monologue (qualitative win — model produces aligned text)
+- Better default sampling temp (T=0.5)
+- Reproducible eval methodology (multi-seed, n>=4)
+
+What we DON'T have:
+- Statistically significant improvement from text channel on audio
+- Anything to suggest more warm-chain or LR tweaks will help
+- A path past the -0.9 to -1.0 audio plateau without architectural change

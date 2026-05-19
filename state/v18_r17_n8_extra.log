@@ -1,0 +1,24 @@
+=== v18 T=0.5 seed=4 ===
+
+[summary] v18_text_warm_r17 audio Whisper logprob across 20 clips: -1.285  (real LibriTTS: -0.28)
+=== v18 T=0.5 seed=5 ===
+
+[summary] v18_text_warm_r17 audio Whisper logprob across 20 clips: -0.956  (real LibriTTS: -0.28)
+=== v18 T=0.5 seed=6 ===
+
+[summary] v18_text_warm_r17 audio Whisper logprob across 20 clips: -0.924  (real LibriTTS: -0.28)
+=== v18 T=0.5 seed=7 ===
+
+[summary] v18_text_warm_r17 audio Whisper logprob across 20 clips: -0.885  (real LibriTTS: -0.28)
+=== r17 T=0.5 seed=4 ===
+
+[summary] v16_r17_24l_30ksteps mean Whisper logprob across 20 clips: -1.286  (real LibriTTS reference: -0.28)
+=== r17 T=0.5 seed=5 ===
+
+[summary] v16_r17_24l_30ksteps mean Whisper logprob across 20 clips: -0.760  (real LibriTTS reference: -0.28)
+=== r17 T=0.5 seed=6 ===
+
+[summary] v16_r17_24l_30ksteps mean Whisper logprob across 20 clips: -1.109  (real LibriTTS reference: -0.28)
+=== r17 T=0.5 seed=7 ===
+
+[summary] v16_r17_24l_30ksteps mean Whisper logprob across 20 clips: -1.202  (real LibriTTS reference: -0.28)
