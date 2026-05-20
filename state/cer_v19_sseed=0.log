@@ -1,0 +1,68 @@
+--- v19 T=0.5 seed=0 ---
+[eval_v17_text] ckpt=checkpoints/v19_text_warm_v18_lowlr/ckpt.pt n=20 seed=0 temp=0.5
+[hifigan] loading speechbrain/tts-hifigan-libritts-16kHz...
+/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Could not parse CUDA device string 'cuda': not enough values to unpack (expected 2, got 1). Falling back to device 0.
+[win0] audio_lp=-0.984
+   whisper: " The Maturacy Cozer in tap. Will your Dan won't help. Thank you, George."
+   inner:   "fre . i cher it see colese and tapap ph nour dan.  con't ww..y"
+[win1] audio_lp=-0.906
+   whisper: ' you'
+   inner:   'bus'
+[win2] audio_lp=-0.759
+   whisper: " Just out pumping go rate and I've differ."
+   inner:   'use . i js boumthing gorate and iffer.'
+[win3] audio_lp=-0.984
+   whisper: " My pee are out of due. It's me doodle chapter cell. I want you to find a way to"
+   inner:   'the , i doere afd do . i seelpet if to holkecto s.cuuleueuiuyoauleolhelulu muoei'
+[win4] audio_lp=-0.864
+   whisper: " There is your n'bao too better few here I tombs are."
+   inner:   'the is jure nbe to  bett ar ew i cumrt her .'
+[win5] audio_lp=-0.686
+   whisper: ' ... ... Yeah, sounds coming, Gate 3 Steady. ... ... ... ... ... ... ... ... ...'
+   inner:   "yos, , it'm scane catet three sp ttltlidttutttytaltlmltetwtltlelil ptetlahtahuhi"
+[win6] audio_lp=-0.714
+   whisper: ' Shotspred is it. I like for a lake.'
+   inner:   "wharke's prediy i?the got for allale   ?"
+[win7] audio_lp=-0.656
+   whisper: " Yes, I'm Seymour Asunaldes."
+   inner:   "it've  ande see re sonallalle es."
+[win8] audio_lp=-0.789
+   whisper: " Or now one thick. It's played just the gems interleaved."
+   inner:   "del , in whone hone hic ?ff , it's gle thers , dentry "
+[win9] audio_lp=-0.922
+   whisper: ' Like where still think. Maybe am for'
+   inner:   'oh thes restilk sth than .watay . i sar'
+[win10] audio_lp=-0.972
+   whisper: ' A full wear it.'
+   inner:   'her it where at  .'
+[win11] audio_lp=-0.445
+   whisper: " If we're all thing we can swat up, what are you stares at?"
+   inner:   'of l,  the a llo can swrit ap ape what a you stairds ates ?'
+[win12] audio_lp=-3.476
+   whisper: ' , almost we are all fiction to do kidney company more buzzers and hold the big '
+   inner:   "wh , gen to y an hed i we fition . do do eu k  l u ky.dutuwhi'wy,'k le' o imy?,w"
+[win13] audio_lp=-3.449
+   whisper: ' to when feeling groin eyelashes and acعل o'
+   inner:   "ler, be ees ling goring gontige .?.'.'  a n m.l? s..l.ia lc m n d  . r neir n ly"
+[win14] audio_lp=-0.748
+   whisper: " Yes, I'll lie you. Sign praise into God. Look on our face."
+   inner:   'tha , whe lige lit yo yes wet is into ildnt.tdlnt  tlaa.twmwdnlcdmt'
+[win15] audio_lp=-0.684
+   whisper: " Yeah, I'll mitz, how vibe you send and you're still it. You know, I'll throw yo"
+   inner:   "ys , ply i mist . be wot you sin and and youl' r lr nl r rlrc'ulrc d ,n rl 'l wm"
+[win16] audio_lp=-0.695
+   whisper: ' smear but i get thing neat thank you resolved thing, but also'
+   inner:   'your . but i thingl w.onels , aly thank your awhing. whe '
+[win17] audio_lp=-0.757
+   whisper: ' Oh, your nice blabbering. Well too as it showed.'
+   inner:   'yes are moy nic spel morer ?ahe , sit ho.'
+[win18] audio_lp=-0.748
+   whisper: ' No problem, Hedy and Conturnity. I just really in Pair Hong.'
+   inner:   "?hang i'lem . heady in con turn ady .hey , to really and parhong"
+[win19] audio_lp=-0.806
+   whisper: " Not extra of Zayn C. U. S. C. Yes, the mealy self and it's just mis they just m"
+   inner:   'iu chat a loigh act !aren you ass you i seaa  !wee , she the is meally selnd jus'
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 20 clips: -1.052  (real LibriTTS: -0.28)

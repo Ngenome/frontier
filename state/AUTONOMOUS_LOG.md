@@ -805,3 +805,27 @@ Both CERs are far from 0 — the text channel is weakly correlated with
 audio but not strongly grounding it. This confirms what we suspected:
 at 300M scale with char-level text at audio rate, the text head learns
 a partially-aligned echo, not a semantic anchor.
+
+### 2026-05-20 — multi-seed CER: v18 consistently tighter than v19
+
+4 seeds × 20 clips each at T=0.5:
+
+| Seed | v18 mean | v18 med | v19 mean | v19 med |
+|---|---|---|---|---|
+| 0 | 0.644 | 0.656 | 0.726 | 0.725 |
+| 1 | 0.722 | 0.714 | 1.368 | 0.804 |
+| 2 | 1.008 | 0.718 | 0.889 | 0.738 |
+| 3 | 0.767 | 0.722 | 0.715 | 0.750 |
+| **median** | — | **0.718** | — | **0.754** |
+
+(Means inflated by occasional "no-share" outliers where CER>1; medians
+are the cleaner signal.)
+
+v18 median CER consistently ~0.02-0.04 lower than v19 across ALL seeds.
+The v18→v19 warm-chain genuinely decoupled the channels — every seed
+agrees. This is a more robust signal than the Whisper-logprob comparison.
+
+Still: both medians ~0.72-0.75 means the text head matches the audio
+poorly. ~70% of characters differ between what the model "says" in text
+and what it "speaks" in audio. The text channel is a weak echo, not a
+shared semantic representation.

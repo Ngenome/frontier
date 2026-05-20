@@ -1,0 +1,68 @@
+--- v19 T=0.5 seed=3 ---
+[eval_v17_text] ckpt=checkpoints/v19_text_warm_v18_lowlr/ckpt.pt n=20 seed=3 temp=0.5
+[hifigan] loading speechbrain/tts-hifigan-libritts-16kHz...
+/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Could not parse CUDA device string 'cuda': not enough values to unpack (expected 2, got 1). Falling back to device 0.
+[win0] audio_lp=-0.880
+   whisper: ' It now, Egypt, your eternity. Okay, on it. The moon had a men nice. The moon ha'
+   inner:   'cay a hej it tey ent y pre lad . i hon to amad mnacmimlndinaontcnhmainmiaiaomamt'
+[win1] audio_lp=-0.922
+   whisper: ' you'
+   inner:   'bust'
+[win2] audio_lp=-0.788
+   whisper: ' Is that comedy quench there?'
+   inner:   'us het at ine ic one thin th?'
+[win3] audio_lp=-4.463
+   whisper: " Don't worry nerd! Not even about joy, Ok. We like"
+   inner:   'ye int . coubl proble . relacku,ku utkyk ,u , lynl ikytl .l. a l at as '
+[win4] audio_lp=-0.632
+   whisper: ' Yes, I need to charm traditions.'
+   inner:   'os , i net to charm titions.'
+[win5] audio_lp=-0.925
+   whisper: ' It is there are new foes. Go to your own destiny and go in the other world. The'
+   inner:   'yoah s . re new fot .aw habeelesliuseoesuitilrl ell lnl ellojuh l.nt te.osuyt l.'
+[win6] audio_lp=-0.648
+   whisper: ' Yelp is a grit lack. Let is that actual ass criss, not a lean ready.'
+   inner:   'wel . te sirit lack.peall dot is thallal as cresss not red in red?'
+[win7] audio_lp=-0.752
+   whisper: ' I found a major sauna bit.'
+   inner:   'i , ge ont i majer son ofit  .'
+[win8] audio_lp=-0.660
+   whisper: " No weird if you know. Oh on a zone free, nutty it's off."
+   inner:   'pod , whever dev i youn .what you stleon tries fot if to '
+[win9] audio_lp=-0.884
+   whisper: " Thurshud It's Brawlyu"
+   inner:   'ottoans bone a l'
+[win10] audio_lp=+nan
+   whisper: ''
+   inner:   'noot tha k'
+[win11] audio_lp=-0.482
+   whisper: ' Yes, this one of street and takes or something.'
+   inner:   'wes. , s thone t of street and takes soming  .'
+[win12] audio_lp=-0.792
+   whisper: ' An old Moons is in Gat form here. An old Rosemans out there. I smake it sounds '
+   inner:   "yes , i , and .has i gat form h'e.eaeoaeoioeaeoaoiehmiam.eoaeo?eime.e emaeieae.m"
+[win13] audio_lp=-0.562
+   whisper: " I'm Sigaro Shizait, and love to you. Sounds because it nay."
+   inner:   'jes torrid a reshes i leg and ,ykolymiynaowo,uowailyu.d odosiyarwuhlurogortdowb '
+[win14] audio_lp=-0.615
+   whisper: ' What do a reader do?'
+   inner:   'the t doar reader ?'
+[win15] audio_lp=-0.982
+   whisper: " Maybe actually for you, might it's mid a K.R. Be long as I want to. Then I good"
+   inner:   "you , we steally for uede . met it's mit iwyci'rcwshcaimiylr,ayaicilia ay wsu ai"
+[win16] audio_lp=-0.951
+   whisper: " Me don't out."
+   inner:   'yelo . no now .one'
+[win17] audio_lp=-0.726
+   whisper: " At Ardis, I'll make sure to few two and a camp will set. And I'll throw out the"
+   inner:   "ai dead it well i make sure to few too, and eta m 'c,clatactm ladlac m t pc l fl"
+[win18] audio_lp=-0.690
+   whisper: ' The screen taked is yes and for tech from spade the pipe. Do you have your own?'
+   inner:   "wellk scre meak it is yess an fotecform spade the pide  'gt.'.t.s e.?t.d.ndiylyl"
+[win19] audio_lp=-0.789
+   whisper: ' No, I feel it every here for a... And we need chair and follow but cut again to'
+   inner:   "wel dom i'd el lit se ever a fre frahte w.i'm thay in chalf , and foulub but cut"
+
+[summary] v19_text_warm_v18_lowlr audio Whisper logprob across 19 clips: -0.955  (real LibriTTS: -0.28)

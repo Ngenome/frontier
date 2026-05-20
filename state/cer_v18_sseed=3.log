@@ -1,0 +1,68 @@
+--- v18 T=0.5 seed=3 ---
+[eval_v17_text] ckpt=checkpoints/v18_text_warm_r17/ckpt.pt n=20 seed=3 temp=0.5
+[hifigan] loading speechbrain/tts-hifigan-libritts-16kHz...
+/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Could not parse CUDA device string 'cuda': not enough values to unpack (expected 2, got 1). Falling back to device 0.
+[win0] audio_lp=-0.473
+   whisper: " Yes, I'm Gettys, we need just tonight plays. She Lodge of Ale."
+   inner:   'cat , it reaid . youl meed ust tonnight playesshe lige of ale'
+[win1] audio_lp=-0.905
+   whisper: ' you'
+   inner:   'buspa'
+[win2] audio_lp=-0.660
+   whisper: ' Have you lead it Saturday to Yuzha?'
+   inner:   'ue you leed it saturdatay to usio'
+[win3] audio_lp=-0.539
+   whisper: " Okay, thanks from the straight to pause it. You're welcome with the weather."
+   inner:   'th , y hat sinke for n the strate pass that  .whale rielc . he vild weadte'
+[win4] audio_lp=-2.935
+   whisper: ' I probably did not notice it.'
+   inner:   'hj pilour . bulull thougho ?'
+[win5] audio_lp=-0.940
+   whisper: " I'd love but a view is set."
+   inner:   "we pove but of you . l   . ..' nt ..dm lldtr"
+[win6] audio_lp=-0.834
+   whisper: " Idla says for count in turn space. Zob, what's the trouble or happy anything yo"
+   inner:   'what lasis fit count in turnnsp a.c..s ew.degiu sy b .ib. yli, ? sei b s wy ify '
+[win7] audio_lp=-0.787
+   whisper: ' Now there, blicks out and with Sierra Lea.'
+   inner:   'ik melle . blex a lith seear eraly ?'
+[win8] audio_lp=-0.718
+   whisper: " Want to be a right evalue? It's really golds and heavy eye-"
+   inner:   'hint tho be arrit ave allio .wes res re go bue than if wis'
+[win9] audio_lp=-3.120
+   whisper: ' Now, I just saw it And I startedヾ'
+   inner:   "i'm , what sut ith .wow it'l doe wit"
+[win10] audio_lp=-0.816
+   whisper: " D'Ort's by saking, now as she was her permakes."
+   inner:   'nks , i tus bus .un ow is wis proms'
+[win11] audio_lp=-0.887
+   whisper: " No were high, what does Jinkumya chaired and d'arthopra sit?"
+   inner:   'meai , it hat . an tre jun come me it chaire and dart pres it.'
+[win12] audio_lp=-0.714
+   whisper: ' You wanted you not to grain ship all Separchi. The game always comes out virtua'
+   inner:   "ch i's wasid you not to grenge ship al sh.ieeyoyoioyoa etaoianioaeoa eaiaoa noei"
+[win13] audio_lp=-0.737
+   whisper: " Now just a more trip, you're in c- How long is that for? Hey, Bill T. Ritz."
+   inner:   "jes , i'm bust more tri yourric yo n eoa eieui ei mmsm eyoi e. w nmn .i  mw icia"
+[win14] audio_lp=-0.870
+   whisper: ' What top is head? Loots me Tay. What the hell am I place?'
+   inner:   'sre thope ysease h ?y, me me mee , ?.ian.ymair mtw?r?mpm'
+[win15] audio_lp=-0.775
+   whisper: ' Now let me fur I dats, I been a waning. Hosting kind of Cubans.'
+   inner:   'py and ilt me fir i dats i ben a wanlni.i.iumhirirnlrlilrl nlililidrom irl oehim'
+[win16] audio_lp=-0.667
+   whisper: " Yes, I'm here, FOOD."
+   inner:   'you , whiere food fod one'
+[win17] audio_lp=-0.909
+   whisper: ' It always say set to Mabre Chance refers at first.'
+   inner:   'yow  ras  sare as sare to maver chance for she fiehieiiyititeili ioaiunieieioiue'
+[win18] audio_lp=-0.682
+   whisper: " You'll send you know I can give it back to scent. Emic Sound, the smore-parched"
+   inner:   "i' m as don to , i know i can give backt tent t .wer , ceutine . dhe sve more "
+[win19] audio_lp=-0.828
+   whisper: " Yes, I'll skim you and some A. It's pretty a homed friend. I'm just going to go"
+   inner:   "yes an . i warke grean seve . ind poy gerty a retty a l l'cy , ai lhiolkl h mwm "
+
+[summary] v18_text_warm_r17 audio Whisper logprob across 20 clips: -0.990  (real LibriTTS: -0.28)
