@@ -1,0 +1,14 @@
+[loss_ablation] pulling 512 heldout windows...
+[loss_ablation] got 512 windows
+[loss_ablation] computing normal-codes_a loss...
+[loss_ablation] computing zeroed-codes_a loss...
+
+  audio loss  normal:  0.5146
+  audio loss  zeroed:  0.5667
+  audio loss  delta:   +0.0520
+  text  loss  normal:  0.3295
+  text  loss  zeroed:  0.4142
+  text  loss  delta:   +0.0847
+
+  if delta ≈ 0  → model ignores codes_a even during loss
+  if delta > 0  → model uses codes_a (zero is worse)

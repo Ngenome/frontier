@@ -1132,3 +1132,35 @@ w↔g(normal) << w↔g(zero), the model learned to use codes_a.
 If user_dropout=0.5 doesn't work, try p=0.8 (force model to use codes_a
 in fewer training samples — paradoxically might help by giving stronger
 signal in the kept samples).
+
+### 2026-05-21 — loss ablation: codes_a IS used at training-loss level
+
+loss_ablation.py: on 512 heldout windows, compute teacher-forced
+v18 losses with normal vs zeroed codes_a.
+
+|              | normal | zeroed | delta  |
+|---|---|---|---|
+| audio loss   | 0.5146 | 0.5667 | +0.052 |
+| text  loss   | 0.3295 | 0.4142 | +0.085 |
+
+So the model DOES use codes_a — at the teacher-forced training task,
+losing access to codes_a costs ~10% relative on each loss. But at
+**autoregressive generation** time (per the cycle-240 ablation), the
+signal collapses: zero-user vs normal gives IDENTICAL w↔g and even
+slightly better Whisper logprob.
+
+This is classic teacher-forcing vs AR distribution shift. The model
+learned a weak codes_a signal that helps next-frame prediction when
+ground-truth codes_b is provided, but errors compound during AR
+generation and the conditional signal becomes irrelevant.
+
+Implication for v21 codes_a-dropout training: the fix is exactly
+the right shape. Force the model to predict from codes_a in a regime
+where codes_b isn't given (or is unreliable), which is closer to what
+AR generation actually looks like. Forcing predictions with zero
+codes_a half the time biases the gradient toward conditional signal
+that survives the AR regime.
+
+Also: the text loss is MORE sensitive to codes_a (+0.085) than audio
+(+0.052). Suggests the text head depends on codes_a more than the
+audio head does — text generation may benefit more from the fix.
