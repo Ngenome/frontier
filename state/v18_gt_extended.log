@@ -1,0 +1,318 @@
+--- v18 HELDOUT T=0.5 seed=1 ---
+[eval_gt] ckpt=checkpoints/v18_text_warm_r17/ckpt.pt n=20 seed=1 temp=0.5
+[hifigan] loading speechbrain/tts-hifigan-libritts-16kHz...
+/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Could not parse CUDA device string 'cuda': not enough values to unpack (expected 2, got 1). Falling back to device 0.
+[win0] audio_lp=-0.566
+   whisper: ' Okay on hike at the Colpett. We fixed away.'
+   inner:   "i men , i'll to highe it'th copl it.ths ouce to wo . ."
+   gt:      'Hi , Bill . I ’ d like to take the apartment I looked at yesterday . So , what do we do now ?'
+[win1] audio_lp=-0.905
+   whisper: ' you'
+   inner:   'bus'
+   gt:      'Hello , Lucy , this is Monica . I ’ m calling for the accountant position . I saw the information about the vacancy on y'
+[win2] audio_lp=-0.970
+   whisper: ' So, you, Sor, you once are showed being fine to night kelov.'
+   inner:   "us hepar may! i can's pure show being i'm fime tongylove."
+   gt:      'Does it have to be this afternoon , Mr . Fairbanks ? I ’ Ve already made plans .'
+[win3] audio_lp=-0.736
+   whisper: " Yeah, if need to fit I'ms as home bit. But fine, what I can but"
+   inner:   'tes , then to  fit ind souns as home bite b .ye whink . hat a can'
+   gt:      'There is one . 5 blocks away from here ? Surely , of course . What kind of currency have you got ?'
+[win4] audio_lp=-0.639
+   whisper: ' The do-looking K or sign, you adjust my each and.'
+   inner:   'woll hid look in came were sine, you a dy just must my eacho .'
+   gt:      'Well , Administrative assistant with shorthand and typing skills are badly needed here .'
+[win5] audio_lp=-0.976
+   whisper: ' Like what? Toe chill.'
+   inner:   "welll whe't , to choal,lil  ?l"
+   gt:      "What's going on ?"
+[win6] audio_lp=-0.667
+   whisper: ' I break self. And he send you to sweep out of Smooson, unpromise.'
+   inner:   "wean bigle gel .men sucen you de do se ato of sunt pavermay  ?'"
+   gt:      "Good morning , Steven . It'll be a national campaign starting next week ."
+[win7] audio_lp=-0.865
+   whisper: ' In Chuchure fur, they were wed, Vilewacke 11.'
+   inner:   'i wonest mus har fir they were wed wad, be your ileve ane  .'
+   gt:      'Hello Dr Peters . Just fine thank you . Ricky and I are here for his vaccines .'
+[win8] audio_lp=-0.791
+   whisper: ' One to exit book two. What can we call one I fix out?'
+   inner:   'dow ta th as it boc . .whang , be one i bix ix'
+   gt:      "I am just waiting for my friends . It won't be long . But I didn't see the sign , Ma ’ am ."
+[win9] audio_lp=-0.805
+   whisper: ' I did that to your item. I love Zacu...'
+   inner:   'whase ald that to yort anwe talk sta k'
+   gt:      'Oh , you are out of breath ! What happened ? Take it easy . They will get caught .'
+[win10] audio_lp=-0.910
+   whisper: ' you'
+   inner:   'and'
+   gt:      'Yeah , I ’ Ve been meaning to talk to you about that . I might need to ask for an extension on that deadline .'
+[win11] audio_lp=-0.844
+   whisper: " I'll work out what the queues is to be for."
+   inner:   'wes , rom causibn . whe yousur sorse to be for .'
+   gt:      'That ’ s what I am here for . What questions can I answer for you ?'
+[win12] audio_lp=-0.935
+   whisper: " And let us travel real ace. It's a mad big bro lord with a design difficulty. Shit, how ours isn't. Kid Sempruff."
+   inner:   "pul fong i ca avel reall real ace ast omw.eua beiomiaoesea,ltieadit euei,l 'w l wabwi.yldarl nl t  yy dty  wett e hour i"
+   gt:      "He's a bright boy , isn't he ? Don't worry , he'll make good progress step by step ."
+[win13] audio_lp=-0.789
+   whisper: " Yes, I'll beget to four at three you lay out. Cold breaks into gup."
+   inner:   'ye ries , war bet to fir ut to thhrlrartrare r rlret riere rare rtreyeailio lereerahopi breks in to'
+   gt:      "No , I'm Mary . No , I'm in Class There ."
+[win14] audio_lp=-0.764
+   whisper: " Whom say oh what I were filled? Thank you Billy up just right. Well, that's not no place."
+   inner:   'hid yher . what i what wer fil?yert ank , i upt up ilrurtiwtmuwtijtirlursyuwrastutywsawywmpwrtwust'
+   gt:      'I would like to make a collect call to Taipei , Taiwan , please . Tim Chen .'
+[win15] audio_lp=-0.968
+   whisper: " Yes, the foremost train eat a weakened dough. I'll try to accept that."
+   inner:   "wing ,  reendor . strainige to we can dow yoeo ohuo o eolo,ili,oow eouaulilbwbi obc'fot seintrailis?"
+   gt:      "Why not ? It's my parking space . Oh ? That's a surprise . Let me see ... D 0411 Our dog's birthday . Yes , I'm sure thi"
+[win16] audio_lp=-0.814
+   whisper: ' Those are Bill.'
+   inner:   'you s here gull bull ?on'
+   gt:      "I'm sorry . These batteries are not on sale . I'm sorry . If you look at the ad again , you'll see that the other brand "
+[win17] audio_lp=-0.555
+   whisper: ' Okay, head you found to new. I will, but it gets real.'
+   inner:   'i have , whive you ftound to new . it wy?waly i gits re '
+   gt:      'Yes , do you have any rooms available ? No . I need a double and three triples . My family is waiting for me in the car '
+[win18] audio_lp=-0.706
+   whisper: ' He wants someone to sit. Yeah something lawn to trow.'
+   inner:   'sow hanc one one itte s omething lon tro'
+   gt:      'I ’ d like extra prints made of these photos . Yes.Here they are . I ’ Ve marked how many prints I want on each shot .'
+[win19] audio_lp=-0.882
+   whisper: ' No, it have you more Frank, would have an altar to hear boys. What king dreams you have about? Ape the sun of two night'
+   inner:   "wey , it mad soum more frink we hald even alter dohere do'iehoa'ysiyiai,iwhyoeiyehyatay,hyeihabm' oyioyoehloaeoe.,bauauo"
+   gt:      "I'd like the double cheese burger meal , please . Just coke will be fine ."
+--- v18 HELDOUT T=0.5 seed=2 ---
+[eval_gt] ckpt=checkpoints/v18_text_warm_r17/ckpt.pt n=20 seed=2 temp=0.5
+[hifigan] loading speechbrain/tts-hifigan-libritts-16kHz...
+/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Could not parse CUDA device string 'cuda': not enough values to unpack (expected 2, got 1). Falling back to device 0.
+[win0] audio_lp=-0.490
+   whisper: " Thanks, okay, I think she lit I'm new when I says I have you like a place"
+   inner:   'tin ! . uray , thing , shilit  .i l my mat mest a set o have you plike lwitaibi,ahaohlpcpynti aow oaiamaiaomwroarypwnono'
+   gt:      'Hi , Bill . I ’ d like to take the apartment I looked at yesterday . So , what do we do now ?'
+[win1] audio_lp=-0.905
+   whisper: ' you'
+   inner:   'bus'
+   gt:      'Hello , Lucy , this is Monica . I ’ m calling for the accountant position . I saw the information about the vacancy on y'
+[win2] audio_lp=-0.948
+   whisper: ' Must that hurt chill?'
+   inner:   'uprui he l'
+   gt:      'Does it have to be this afternoon , Mr . Fairbanks ? I ’ Ve already made plans .'
+[win3] audio_lp=-4.355
+   whisper: " It's got great power. CharGen is alsoнихiembre. A big thank you to all those from the"
+   inner:   "lord exlet shank i's are loweth. i d youn eed you ui ngdgledbawdnl 'ez'dobdgdedtdtsdeiyedltdtdcdedoetbl durl lmrlul sth "
+   gt:      'There is one . 5 blocks away from here ? Surely , of course . What kind of currency have you got ?'
+[win4] audio_lp=-0.828
+   whisper: ' Oh Farfay with a few Lacks.'
+   inner:   'wim .oul ,s haive . with a few a elacer  .'
+   gt:      'Well , Administrative assistant with shorthand and typing skills are badly needed here .'
+[win5] audio_lp=-4.605
+   whisper: " The rating for 98% just worked, A,ur for ninth, A, that would be north of North station I've seen so much fighter humon"
+   inner:   "thap thawe . who, coe.all dk..dtlt. '.ll .l..m.n.c.si .ul,  llhlyy. rly"
+   gt:      "What's going on ?"
+[win6] audio_lp=-0.897
+   whisper: ' Really, could all to again? Self-affidavit for having you, pal. No fright to move, shield.'
+   inner:   "what've ! liple to agan b..yio?.ww r.wdb,w. med! . to  she ."
+   gt:      "Good morning , Steven . It'll be a national campaign starting next week ."
+[win7] audio_lp=-0.585
+   whisper: ' Let me check for Yara, that chose.'
+   inner:   'i kous neeck for . are a chat to chawsose.'
+   gt:      'Hello Dr Peters . Just fine thank you . Ricky and I are here for his vaccines .'
+[win8] audio_lp=-0.564
+   whisper: ' Need or still come thing.'
+   inner:   "dhi cour still commi .hilld res revil trifs i wi'll j"
+   gt:      "I am just waiting for my friends . It won't be long . But I didn't see the sign , Ma ’ am ."
+[win9] audio_lp=-0.715
+   whisper: " You're some of that, it walked her's fake. No, that's her."
+   inner:   "not the so mo that. walke s fak.whhe than't's e"
+   gt:      'Oh , you are out of breath ! What happened ? Take it easy . They will get caught .'
+[win10] audio_lp=-0.914
+   whisper: ' you'
+   inner:   ''
+   gt:      'Yeah , I ’ Ve been meaning to talk to you about that . I might need to ask for an extension on that deadline .'
+[win11] audio_lp=-0.911
+   whisper: ' Though this is not fact.'
+   inner:   'what la snot fackt  .'
+   gt:      'That ’ s what I am here for . What questions can I answer for you ?'
+[win12] audio_lp=-0.901
+   whisper: ' Or a few high and low just we can two top it alone to bring some difficulty. Avi Sentom sent.'
+   inner:   'wel if rew in sew and loagt we cin to cntiatc.ceum ucmciluicmitilililceiototcptni,mlhwcitou.weymuanaecotuo lyyuy oi lalt'
+   gt:      "He's a bright boy , isn't he ? Don't worry , he'll make good progress step by step ."
+[win13] audio_lp=-0.782
+   whisper: ' Yes, I am to dead. To what you have to. Off with guess I do it.'
+   inner:   'ys ank , i mem todad .low al t ges iit.'
+   gt:      "No , I'm Mary . No , I'm in Class There ."
+[win14] audio_lp=-0.865
+   whisper: ' Yilpa the Fault Stay'
+   inner:   'has the fall sta.'
+   gt:      'I would like to make a collect call to Taipei , Taiwan , please . Tim Chen .'
+[win15] audio_lp=-0.876
+   whisper: " It's nice thanks for a lower echia. I don't roll my flight. Actually yes and a beware tick."
+   inner:   "ne hin what's for a lor a lor atcchi .?z.z.?. l? lot rtl l a .lma lm o.mlmlmtoa mm datbbmtw, are uss and ofak"
+   gt:      "Why not ? It's my parking space . Oh ? That's a surprise . Let me see ... D 0411 Our dog's birthday . Yes , I'm sure thi"
+[win16] audio_lp=-0.621
+   whisper: ' Like, like, set. And we also dia-free.'
+   inner:   'you peacled seit  .onte whe alse dea for   ?'
+   gt:      "I'm sorry . These batteries are not on sale . I'm sorry . If you look at the ad again , you'll see that the other brand "
+[win17] audio_lp=-0.329
+   whisper: ' When with a wine may go of 15. What tell me on?'
+   inner:   'yes , uth wine mago a fiften .wyyat  hell me e awan ?'
+   gt:      'Yes , do you have any rooms available ? No . I need a double and three triples . My family is waiting for me in the car '
+[win18] audio_lp=-0.741
+   whisper: ' Do you have your own? Thanks is Jeff Fank.'
+   inner:   "got rees a horready head a pactially. it's all drinw' mg e d oa t l ag . t l .d .mwl t l l,wol . . as i i ."
+   gt:      'I ’ d like extra prints made of these photos . Yes.Here they are . I ’ Ve marked how many prints I want on each shot .'
+[win19] audio_lp=-0.303
+   whisper: " And if it kind of fanny a ver over that might. And I'll fray at this weekend."
+   inner:   'us mer it kind of aroover over thad m .ye f con the . this weekend.'
+   gt:      "I'd like the double cheese burger meal , please . Just coke will be fine ."
+--- v18 HELDOUT T=0.5 seed=3 ---
+[eval_gt] ckpt=checkpoints/v18_text_warm_r17/ckpt.pt n=20 seed=3 temp=0.5
+[hifigan] loading speechbrain/tts-hifigan-libritts-16kHz...
+/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Could not parse CUDA device string 'cuda': not enough values to unpack (expected 2, got 1). Falling back to device 0.
+[win0] audio_lp=-0.473
+   whisper: " Yes, I'm Gettys, we need just tonight plays. She Lodge of Ale."
+   inner:   'cat , it reaid . youl meed ust tonnight playesshe lige of ale'
+   gt:      'Hi , Bill . I ’ d like to take the apartment I looked at yesterday . So , what do we do now ?'
+[win1] audio_lp=-0.905
+   whisper: ' you'
+   inner:   'buspa'
+   gt:      'Hello , Lucy , this is Monica . I ’ m calling for the accountant position . I saw the information about the vacancy on y'
+[win2] audio_lp=-0.660
+   whisper: ' Have you lead it Saturday to Yuzha?'
+   inner:   'ue you leed it saturdatay to usio'
+   gt:      'Does it have to be this afternoon , Mr . Fairbanks ? I ’ Ve already made plans .'
+[win3] audio_lp=-0.539
+   whisper: " Okay, thanks from the straight to pause it. You're welcome with the weather."
+   inner:   'th , y hat sinke for n the strate pass that  .whale rielc . he vild weadte'
+   gt:      'There is one . 5 blocks away from here ? Surely , of course . What kind of currency have you got ?'
+[win4] audio_lp=-2.935
+   whisper: ' I probably did not notice it.'
+   inner:   'hj pilour . bulull thougho ?'
+   gt:      'Well , Administrative assistant with shorthand and typing skills are badly needed here .'
+[win5] audio_lp=-0.940
+   whisper: " I'd love but a view is set."
+   inner:   "we pove but of you . l   . ..' nt ..dm lldtr"
+   gt:      "What's going on ?"
+[win6] audio_lp=-0.834
+   whisper: " Idla says for count in turn space. Zob, what's the trouble or happy anything you gain? Can you attend Gemtali Outlums?"
+   inner:   'what lasis fit count in turnnsp a.c..s ew.degiu sy b .ib. yli, ? sei b s wy ify li ecta atydydd. e,mltd  y, oca ,item it'
+   gt:      "Good morning , Steven . It'll be a national campaign starting next week ."
+[win7] audio_lp=-0.787
+   whisper: ' Now there, blicks out and with Sierra Lea.'
+   inner:   'ik melle . blex a lith seear eraly ?'
+   gt:      'Hello Dr Peters . Just fine thank you . Ricky and I are here for his vaccines .'
+[win8] audio_lp=-0.718
+   whisper: " Want to be a right evalue? It's really golds and heavy eye-"
+   inner:   'hint tho be arrit ave allio .wes res re go bue than if wis'
+   gt:      "I am just waiting for my friends . It won't be long . But I didn't see the sign , Ma ’ am ."
+[win9] audio_lp=-3.120
+   whisper: ' Now, I just saw it And I startedヾ'
+   inner:   "i'm , what sut ith .wow it'l doe wit"
+   gt:      'Oh , you are out of breath ! What happened ? Take it easy . They will get caught .'
+[win10] audio_lp=-0.816
+   whisper: " D'Ort's by saking, now as she was her permakes."
+   inner:   'nks , i tus bus .un ow is wis proms'
+   gt:      'Yeah , I ’ Ve been meaning to talk to you about that . I might need to ask for an extension on that deadline .'
+[win11] audio_lp=-0.887
+   whisper: " No were high, what does Jinkumya chaired and d'arthopra sit?"
+   inner:   'meai , it hat . an tre jun come me it chaire and dart pres it.'
+   gt:      'That ’ s what I am here for . What questions can I answer for you ?'
+[win12] audio_lp=-0.714
+   whisper: ' You wanted you not to grain ship all Separchi. The game always comes out virtually. Those ant of Stardee.'
+   inner:   "ch i's wasid you not to grenge ship al sh.ieeyoyoioyoa etaoianioaeoa eaiaoa noeie.eae?oala u ylyeoleymfdi lgletralpay ti"
+   gt:      "He's a bright boy , isn't he ? Don't worry , he'll make good progress step by step ."
+[win13] audio_lp=-0.737
+   whisper: " Now just a more trip, you're in c- How long is that for? Hey, Bill T. Ritz."
+   inner:   "jes , i'm bust more tri yourric yo n eoa eieui ei mmsm eyoi e. w nmn .i  mw icialain.oo.o , ,  buil r"
+   gt:      "No , I'm Mary . No , I'm in Class There ."
+[win14] audio_lp=-0.870
+   whisper: ' What top is head? Loots me Tay. What the hell am I place?'
+   inner:   'sre thope ysease h ?y, me me mee , ?.ian.ymair mtw?r?mpm'
+   gt:      'I would like to make a collect call to Taipei , Taiwan , please . Tim Chen .'
+[win15] audio_lp=-0.775
+   whisper: ' Now let me fur I dats, I been a waning. Hosting kind of Cubans.'
+   inner:   'py and ilt me fir i dats i ben a wanlni.i.iumhirirnlrlilrl nlililidrom irl oehimilllfydt.hi, usta o uns'
+   gt:      "Why not ? It's my parking space . Oh ? That's a surprise . Let me see ... D 0411 Our dog's birthday . Yes , I'm sure thi"
+[win16] audio_lp=-0.667
+   whisper: " Yes, I'm here, FOOD."
+   inner:   'you , whiere food fod one'
+   gt:      "I'm sorry . These batteries are not on sale . I'm sorry . If you look at the ad again , you'll see that the other brand "
+[win17] audio_lp=-0.909
+   whisper: ' It always say set to Mabre Chance refers at first.'
+   inner:   'yow  ras  sare as sare to maver chance for she fiehieiiyititeili ioaiunieieioiueiaieiteitirttnlrursime fiell.'
+   gt:      'Yes , do you have any rooms available ? No . I need a double and three triples . My family is waiting for me in the car '
+[win18] audio_lp=-0.682
+   whisper: " You'll send you know I can give it back to scent. Emic Sound, the smore-parched."
+   inner:   "i' m as don to , i know i can give backt tent t .wer , ceutine . dhe sve more "
+   gt:      'I ’ d like extra prints made of these photos . Yes.Here they are . I ’ Ve marked how many prints I want on each shot .'
+[win19] audio_lp=-0.828
+   whisper: " Yes, I'll skim you and some A. It's pretty a homed friend. I'm just going to go to the game. I'm going to just exact he"
+   inner:   "yes an . i warke grean seve . ind poy gerty a retty a l l'cy , ai lhiolkl h mwm t ltei l nlm hinlbh lonob mollkhrba nrt,"
+   gt:      "I'd like the double cheese burger meal , please . Just coke will be fine ."
+--- v18 TRAINING-SET T=0.5 seed=0 ---
+[eval_gt] ckpt=checkpoints/v18_text_warm_r17/ckpt.pt n=20 seed=0 temp=0.5
+[hifigan] loading speechbrain/tts-hifigan-libritts-16kHz...
+/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Could not parse CUDA device string 'cuda': not enough values to unpack (expected 2, got 1). Falling back to device 0.
+[win0] audio_lp=-0.906
+   whisper: ' you'
+   inner:   'i tha'
+   gt:      "Actually, I just got back from the best coffee shop in town. It's called the Daily Grind."
+[win1] audio_lp=-0.691
+   whisper: " It'll Dito is downed, it'll after Jess more."
+   inner:   'wan lisa , dow is dow. it ar juss more.okg , '
+   gt:      'Yes , I ’ m the manager here . What can I do for you , Madam ? Which room are you in ?'
+[win2] audio_lp=-0.802
+   whisper: ' The dew fell the fixer. Sanimplitist fall.'
+   inner:   'the ghil th aewy.wmfifafifasmypilesepolbif laoceos lsmuoloht iped tolal.'
+   gt:      'Why ? Don ’ t make a mountain out of molehill . I am sure he will do that on his payday .'
+[win3] audio_lp=-0.755
+   whisper: " Unit the gray and fix just a bite to dry. It's archier a lot of ing."
+   inner:   'youd . have gray in fixt just aby ust to dri .fe , s herchier alo lod oding.'
+   gt:      'Your doctor wants to test your urine and needs a sample . We need you to urinate like you normally would , and then stop'
+[win4] audio_lp=-0.650
+   whisper: ' What outed to a Uri? Did you have found it to any?'
+   inner:   'ohat  fired ? to you you ry ?tes you a fount a '
+   gt:      'They must have just come back from tomb sweeping because today is Tomb Sweeping Day . Tomb Sweeping Day is a traditional'
+[win5] audio_lp=-0.695
+   whisper: " Try it's Bennett's call, it's to just hyme you unto it."
+   inner:   "tell ton it sand ats goal, it's to just hime youll to  it.i'm "
+   gt:      "Tell me about it. I've been on here for hours already. I'm on my way to visit my family for the holidays. How about you?"
+[win6] audio_lp=-0.671
+   whisper: ' Yes, try, mush is on with supply.'
+   inner:   'yes, we sely wist mus in widh supplighateill '
+   gt:      "Yeah, it didn't work. I thought it was the router. I did that, too. Still nothing."
+[win7] audio_lp=-0.906
+   whisper: ' you'
+   inner:   'jussagre'
+   gt:      "Yeah, what's up? I see. Well, we can't push the deadline. The client is expecting it by then."
+[win8] audio_lp=-0.906
+   whisper: ' you'
+   inner:   'the all yow'
+   gt:      'The one with the clock tower? Oh, that’s still standing? I thought they tore it down.'
+[win9] audio_lp=-0.465
+   whisper: " SM's belt, have you know if it's sick? I've what into checking."
+   inner:   "het s fol . bilp nout i' fnow i' sick .oks, i've what in t"
+   gt:      "Well ... I'm pretty busy . but ... all right . come in . What can I do for you ? Not at all . Take a seat . Now , what c"
+[win10] audio_lp=-0.658
+   whisper: ' When the check mandations, do the of wormed from jot.'
+   inner:   'aigh the che check mendat o de ive wome form jot j ?'
+   gt:      'I can ’ t just now , Susan . Could we get together this afternoon ? What ’ s it about ?'
+Traceback (most recent call last):
+  File "/home/ubuntu/frontier-research/code/interaction/eval_v17_text_gt.py", line 143, in <module>
+    main()
+  File "/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+  File "/home/ubuntu/frontier-research/code/interaction/eval_v17_text_gt.py", line 112, in main
+    d = np.load(f, allow_pickle=True)
+  File "/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/numpy/lib/_npyio_impl.py", line 451, in load
+    fid = stack.enter_context(open(os.fspath(file), "rb"))
+FileNotFoundError: [Errno 2] No such file or directory: 'data/synth_dialogue/dialogue_10089.npz'

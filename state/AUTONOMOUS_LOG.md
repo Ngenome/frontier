@@ -864,3 +864,43 @@ made cross-modal coupling AND ground-truth alignment slightly worse.
 learning the response task. The audio plateau is a red herring; the
 real metric is w↔g CER ≈ 0.75 vs ceiling ~0.01 — we have 70 points
 of CER to give back before we're doing anything useful.
+
+### 2026-05-20 — train vs heldout: it's capacity, not data
+
+v18 at T=0.5 on heldout (4 seeds) AND on training-set dialogues:
+
+| Set                          | n   | w↔g median |
+|---|---|---|
+| heldout seed 0               | 20  | 0.750  |
+| heldout seed 1               | 20  | 0.786  |
+| heldout seed 2               | 20  | 0.829  |
+| heldout seed 3               | 20  | 0.770  |
+| **heldout median-of-medians**| —   | **~0.78** |
+| **TRAINING set seed 0**      | 11  | **0.763** |
+| Whisper on real track_b (ceiling) | 20 | 0.012  |
+
+**TRAIN ≈ HELDOUT** (~0.76 vs ~0.78). Zero memorization gap.
+
+The model cannot fit the training distribution either. At 300M params
++ ~30k dialogues, the model has learned the English-phonotactics
+shape of conversational speech but does NOT have capacity to memorize
+or generalize specific assistant responses.
+
+This means:
+- More data won't help much (we're not data-limited; we can't even fit
+  the data we have).
+- Bigger model is the only path to comprehension.
+- The architecture is probably fine for the current scale; the bug is
+  there's no capacity to learn 30k different responses.
+
+Scaling math: at 300M params with 80M tokens of training data,
+~4 tokens/param. Chinchilla-optimal would be ~20× more tokens
+(~1.6B tokens) OR a 5-10× smaller model. We're param-bloated and
+data-rich enough; we're capacity-poor for the *task*, which requires
+storing per-dialogue response patterns.
+
+For real comprehension we likely need either:
+1. 3-10B params (Moshi 7B regime)
+2. A retrieval/RAG approach that offloads memorization
+3. Switch from the "speak-from-scratch" task to a less-demanding one
+   (e.g., audio infilling, ASR, TTS) where 300M is plenty

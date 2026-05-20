@@ -1,0 +1,60 @@
+--- v18 TRAINING-SET T=0.5 seed=0 ---
+[eval_gt] ckpt=checkpoints/v18_text_warm_r17/ckpt.pt n=20 seed=0 temp=0.5
+[hifigan] loading speechbrain/tts-hifigan-libritts-16kHz...
+/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Could not parse CUDA device string 'cuda': not enough values to unpack (expected 2, got 1). Falling back to device 0.
+[win0] audio_lp=-0.906
+   whisper: ' you'
+   inner:   'i tha'
+   gt:      "Actually, I just got back from the best coffee shop in town. It's called the Daily Grind."
+[win1] audio_lp=-0.691
+   whisper: " It'll Dito is downed, it'll after Jess more."
+   inner:   'wan lisa , dow is dow. it ar juss more.okg , '
+   gt:      'Yes , I ’ m the manager here . What can I do for you , Madam ? Which room are you in ?'
+[win2] audio_lp=-0.802
+   whisper: ' The dew fell the fixer. Sanimplitist fall.'
+   inner:   'the ghil th aewy.wmfifafifasmypilesepolbif laoceos lsmuoloht iped tolal.'
+   gt:      'Why ? Don ’ t make a mountain out of molehill . I am sure he will do that on his payday .'
+[win3] audio_lp=-0.755
+   whisper: " Unit the gray and fix just a bite to dry. It's archier a lot of ing."
+   inner:   'youd . have gray in fixt just aby ust to dri .fe , s herchier alo lod oding.'
+   gt:      'Your doctor wants to test your urine and needs a sample . We need you to urinate like you normally would , and then stop'
+[win4] audio_lp=-0.650
+   whisper: ' What outed to a Uri? Did you have found it to any?'
+   inner:   'ohat  fired ? to you you ry ?tes you a fount a '
+   gt:      'They must have just come back from tomb sweeping because today is Tomb Sweeping Day . Tomb Sweeping Day is a traditional'
+[win5] audio_lp=-0.695
+   whisper: " Try it's Bennett's call, it's to just hyme you unto it."
+   inner:   "tell ton it sand ats goal, it's to just hime youll to  it.i'm "
+   gt:      "Tell me about it. I've been on here for hours already. I'm on my way to visit my family for the holidays. How about you?"
+[win6] audio_lp=-0.671
+   whisper: ' Yes, try, mush is on with supply.'
+   inner:   'yes, we sely wist mus in widh supplighateill '
+   gt:      "Yeah, it didn't work. I thought it was the router. I did that, too. Still nothing."
+[win7] audio_lp=-0.906
+   whisper: ' you'
+   inner:   'jussagre'
+   gt:      "Yeah, what's up? I see. Well, we can't push the deadline. The client is expecting it by then."
+[win8] audio_lp=-0.906
+   whisper: ' you'
+   inner:   'the all yow'
+   gt:      'The one with the clock tower? Oh, that’s still standing? I thought they tore it down.'
+[win9] audio_lp=-0.465
+   whisper: " SM's belt, have you know if it's sick? I've what into checking."
+   inner:   "het s fol . bilp nout i' fnow i' sick .oks, i've what in t"
+   gt:      "Well ... I'm pretty busy . but ... all right . come in . What can I do for you ? Not at all . Take a seat . Now , what c"
+[win10] audio_lp=-0.658
+   whisper: ' When the check mandations, do the of wormed from jot.'
+   inner:   'aigh the che check mendat o de ive wome form jot j ?'
+   gt:      'I can ’ t just now , Susan . Could we get together this afternoon ? What ’ s it about ?'
+Traceback (most recent call last):
+  File "/home/ubuntu/frontier-research/code/interaction/eval_v17_text_gt.py", line 143, in <module>
+    main()
+  File "/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+  File "/home/ubuntu/frontier-research/code/interaction/eval_v17_text_gt.py", line 112, in main
+    d = np.load(f, allow_pickle=True)
+  File "/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/numpy/lib/_npyio_impl.py", line 451, in load
+    fid = stack.enter_context(open(os.fspath(file), "rb"))
+FileNotFoundError: [Errno 2] No such file or directory: 'data/synth_dialogue/dialogue_10089.npz'

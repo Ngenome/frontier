@@ -19,7 +19,7 @@ from test_dmel_lm_v3 import dmel_codes_to_hifigan_ln_mel
 from hifigan_ceiling import load_hifigan
 import text_tokenizer as ttk
 
-HELDOUT_DIR = "data/synth_dialogue_heldout"
+HELDOUT_DIR = os.environ.get("FRONTIER_EVAL_DIR", "data/synth_dialogue_heldout")
 
 
 @torch.no_grad()
