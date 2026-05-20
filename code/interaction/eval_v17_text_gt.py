@@ -121,7 +121,11 @@ def main():
         # 12 sec at 16kHz/hop=256 = 750 frames
         clip_sec = codes_a.size(0) * dmel_cfg.hop_length / dmel_cfg.sample_rate
         gt = gt_assistant_text(d, clip_sec)
-        gen_b, text_b = generate_full(model, W, codes_a, temperature=temp)
+        if os.environ.get("FRONTIER_ZERO_USER") == "1":
+            codes_a_in = torch.zeros_like(codes_a)
+        else:
+            codes_a_in = codes_a
+        gen_b, text_b = generate_full(model, W, codes_a_in, temperature=temp)
         ln_b = dmel_codes_to_hifigan_ln_mel(gen_b, dmel_cfg)
         wav_b = voc.decode_batch(ln_b.squeeze(0).float())
         wav_b = (wav_b.squeeze(1) if wav_b.dim() == 3 else wav_b).cpu().float()

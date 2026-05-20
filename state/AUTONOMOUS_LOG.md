@@ -985,3 +985,41 @@ If we want REAL conditional generation we need either:
   output for different inputs)
 - More capacity so the model can afford to learn conditional patterns
 - Train longer (probably also won't help if the marginal is easier)
+
+### 2026-05-20 — zero-user ablation: model literally ignores track_a
+
+eval_v17_text_gt.py: FRONTIER_ZERO_USER=1 replaces codes_a with zeros
+before generation. v18 normal vs zero-user, T=0.5:
+
+| Run                  | i↔w   | i↔g   | w↔g    |
+|---|---|---|---|
+| v18 normal seed 0    | 0.619 | 0.754 | **0.750** |
+| v18 zero-user seed 0 | 0.438 | 0.741 | **0.750** |
+| v18 normal seed 1    | 0.737 | 0.788 | **0.786** |
+| v18 zero-user seed 1 | 0.460 | 0.771 | **0.774** |
+
+**w↔g is identical with or without user audio.** This is decisive.
+The model uses codes_a for nothing useful in the response task.
+Combined with the permutation test (no diag<off gap), this is two
+independent pieces of evidence that the trained model is doing
+unconditional generation in conditional clothing.
+
+Side effect: i↔w (text↔audio consistency) is dramatically BETTER
+with zero user input (0.62→0.44, 0.74→0.46). Real user audio acts
+as a noise source that slightly decouples audio and text channels.
+With zero input, both channels collapse to more deterministic patterns
+and agree more.
+
+**Diagnosis for cycle 240 is now complete:**
+1. Capacity-limited (train≈heldout, w↔g ≈ 0.78)
+2. User-audio-ignored (zero ablation has identical w↔g)
+3. Text channel adds 2-3% CER on response but doesn't fix conditioning
+4. Audio quality plateau is meaningless — it measures English-shape
+   intelligibility of generic babble
+
+**To fix this we need one of:**
+- Train with codes_a dropout (force the model to use it when present)
+- Train with contrastive loss (different track_a → different track_b)
+- Way more capacity (3-7B params; Moshi territory)
+- Pivot to a task that intrinsically requires conditioning (TTS where
+  text is given, audio infilling where context constrains output)
