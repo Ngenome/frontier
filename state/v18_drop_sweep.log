@@ -1,0 +1,20 @@
+--- v18 drop_frac=0.0 seed=0 ---
+   whisper: ' But to make it a way that noon inside, if naturally erected, what can you really want? And the not to view a pituit. Yo'
+   inner:   "we nowe make the way that neow nis. the an stie net sure rectill'altllno lm'ti , mw tk taecflatnr m lu hamg oaoymeslalol"
+   gt:      "I'd like the double cheese burger meal , please . Just coke will be fine ."
+--- v18 drop_frac=0.25 seed=0 ---
+   whisper: " You're in doing Bowser. I'm sorry was more with a stiff dacha peal- I'm sorry was more with a stiff dacha peal-"
+   inner:   'youre rin doing boung your .  .os , ing thawas nore, with a svlzao wdicy a '
+   gt:      "I'd like the double cheese burger meal , please . Just coke will be fine ."
+--- v18 drop_frac=0.5 seed=0 ---
+   whisper: ' Nice if it RT Red draws on play.'
+   inner:   'wa, i ace at a rrowe roe play .a'
+   gt:      "I'd like the double cheese burger meal , please . Just coke will be fine ."
+--- v18 drop_frac=0.75 seed=0 ---
+   whisper: " I'm excited that."
+   inner:   'i et'
+   gt:      "I'd like the double cheese burger meal , please . Just coke will be fine ."
+--- v18 drop_frac=1.0 seed=0 ---
+   whisper: ' That sounds great. Let me check this getter to green chest you.'
+   inner:   "that sounds great. i've ne tack you scater degren chest, y ethe y."
+   gt:      "I'd like the double cheese burger meal , please . Just coke will be fine ."

@@ -1,0 +1,68 @@
+--- v18 ZERO-USER T=0.5 seed=0 ---
+[eval_v17_text] ckpt=checkpoints/v18_text_warm_r17/ckpt.pt n=20 seed=0 temp=0.5
+[hifigan] loading speechbrain/tts-hifigan-libritts-16kHz...
+/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Could not parse CUDA device string 'cuda': not enough values to unpack (expected 2, got 1). Falling back to device 0.
+[win0] audio_lp=-0.496
+   whisper: " That's great, take it."
+   inner:   "that's great, cot ake ite ti"
+[win1] audio_lp=-0.472
+   whisper: " That's more nice so far."
+   inner:   "that's greal ise. what. is of fare."
+[win2] audio_lp=-0.602
+   whisper: " That's an weekend fun, not an x during the tell."
+   inner:   "that's unde we can fun. it's not an nextr ing the tell"
+[win3] audio_lp=-0.763
+   whisper: " That's good lates, the Chuo is really in khexians at Leichir."
+   inner:   "that's good. lites. i they gewloise really in cactions at legh ator."
+[win4] audio_lp=-0.709
+   whisper: ' Maybe already history say with Fraga Sishul, most are safe from all.'
+   inner:   "that's wer ready histry say with frojous srysitiale? mostre save for m?"
+[win5] audio_lp=-0.537
+   whisper: " That's not fair if he like be amounted."
+   inner:   "that's not t fair, and wi'ht be a a wor mouted."
+[win6] audio_lp=-0.540
+   whisper: " That's all DM service, an IVW did done, we don't deer at some date."
+   inner:   "that's realwd deam. service. it were wich a doid did done. we don't deat some da"
+[win7] audio_lp=-0.388
+   whisper: " That's a get and it's a ask her before the money."
+   inner:   "that's a stoink andats o aske so afore le monie,s"
+[win8] audio_lp=-0.454
+   whisper: " That's a good one so far."
+   inner:   "that's awed ood one cat ork foure."
+[win9] audio_lp=-0.430
+   whisper: " That's music or Mari. I've got to come do in some work."
+   inner:   "that's gorenat. ay marr. i bust a got at come doy in somework."
+[win10] audio_lp=-0.553
+   whisper: " That's really tomato. Avoid as a few call think here."
+   inner:   "that's goullide tomit it. i valay as a few call thing heanger"
+[win11] audio_lp=-0.391
+   whisper: " That's for all that, I've been trying to be a gravedracine."
+   inner:   "that's reast at. i'll been trying to pe to bea gractraseen."
+[win12] audio_lp=-0.439
+   whisper: " That's a good first, and so low keep with it up."
+   inner:   "that's a good foirs. a thandso a low it sat at up."
+[win13] audio_lp=-0.404
+   whisper: " That's great, how long is he for a job maybe an onsite?"
+   inner:   "that's great. you'ld long is effor a job, maybb an on on ssitt?"
+[win14] audio_lp=-0.508
+   whisper: " That's of you to wait, what's the different you there?"
+   inner:   "that's goov a way itea. wat's the differ youthher?"
+[win15] audio_lp=-0.625
+   whisper: " That's a more the chew. Move come visiting proy."
+   inner:   "that's gomat so mor tha chould. mobesit ing pisit proway?"
+[win16] audio_lp=-0.569
+   whisper: " That's Koon, The Hate Shows and Syrupage."
+   inner:   "that's gooc. i'n going the shows and sirorap ippidgee."
+[win17] audio_lp=-0.589
+   whisper: " That's Musso, we're hitting ex-steblich's feel like FTE."
+   inner:   "that's gore. i jut we hetn ext steplate thich feeal acaft tete."
+[win18] audio_lp=-0.629
+   whisper: " That's not pissy we cut too, they will they have to do gornemous rey."
+   inner:   "that's noot busitre we caut too. thew've leave to ddo do gor moat"
+[win19] audio_lp=-0.566
+   whisper: " That's right, I'll even try and but it ditch it FIDS."
+   inner:   "that's greas. it's meeden try and bud it dite fiod fis"
+
+[summary] v18_text_warm_r17 audio Whisper logprob across 20 clips: -0.533  (real LibriTTS: -0.28)

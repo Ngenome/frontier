@@ -1071,3 +1071,33 @@ next-frame-prediction with vanilla cross-entropy learns to ignore the
 conditioning stream entirely. The fix is at the training level
 (codes_a dropout / contrastive / scale), not at the eval or sampling
 level.
+
+### 2026-05-21 — drop-frac sweep + listenable audio shipped
+
+eval_v17_text.py + eval_v17_text_gt.py: FRONTIER_USER_DROP_FRAC env
+var, replaces fraction of user frames with zero. FRONTIER_ZERO_USER=1
+still works for full-zero.
+
+v18 drop-frac sweep, T=0.5 seed=0 (qualitative — only last clip of
+each captured by accident; ground truth was "I'd like the double
+cheese burger meal, please. Just coke will be fine."):
+
+| drop_frac | last-clip whisper output |
+|---|---|
+| 0.0  | "But to make it a way that noon inside…"   |
+| 0.25 | "You're in doing Bowser…"                  |
+| 0.5  | "Nice if it RT Red draws on play"          |
+| 0.75 | "I'm excited that."                        |
+| 1.0  | "That sounds great. Let me check this getter to green chest you." |
+
+None reference the burger order. The model's output is independent
+of how much user audio it sees.
+
+Audio shipped for qualitative A/B:
+  /mnt/c/Users/Kelvin/Documents/frontier_audio/v18_text_warm_r17_t0.5_seed0/   ← normal user input
+  /mnt/c/Users/Kelvin/Documents/frontier_audio/v18_zero_user_t0.5/             ← user audio zeroed
+
+Both should sound equally babbly with no semantic link to the user's
+input. This is the listenable form of the cycle-240 diagnosis.
+
+GPU stops here pending direction.

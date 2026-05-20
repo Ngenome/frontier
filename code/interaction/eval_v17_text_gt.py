@@ -123,6 +123,9 @@ def main():
         gt = gt_assistant_text(d, clip_sec)
         if os.environ.get("FRONTIER_ZERO_USER") == "1":
             codes_a_in = torch.zeros_like(codes_a)
+        elif (drop_frac := float(os.environ.get("FRONTIER_USER_DROP_FRAC", "0"))) > 0:
+            keep = (torch.rand(codes_a.size(0), 1, device=codes_a.device) >= drop_frac).long()
+            codes_a_in = codes_a * keep
         else:
             codes_a_in = codes_a
         gen_b, text_b = generate_full(model, W, codes_a_in, temperature=temp)

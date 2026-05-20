@@ -93,6 +93,7 @@ def main():
     suffix = ""
     if seed != 0: suffix += f"_seed{seed}"
     if abs(temp - 0.8) > 1e-6: suffix += f"_t{temp}"
+    if os.environ.get("FRONTIER_ZERO_USER") == "1": suffix += "_zero"
     sub = "multi_audio" + suffix
     out_dir = os.path.join("checkpoints", tag, sub)
     os.makedirs(out_dir, exist_ok=True)
@@ -111,7 +112,11 @@ def main():
         if codes_a.size(0) < W * 2:
             continue
         codes_a = codes_a[:min(750, codes_a.size(0))]
-        gen_b, text_b = generate_full(model, W, codes_a, temperature=temp)
+        if os.environ.get("FRONTIER_ZERO_USER") == "1":
+            codes_a_in = torch.zeros_like(codes_a)
+        else:
+            codes_a_in = codes_a
+        gen_b, text_b = generate_full(model, W, codes_a_in, temperature=temp)
         ln_b = dmel_codes_to_hifigan_ln_mel(gen_b, dmel_cfg)
         wav_b = voc.decode_batch(ln_b.squeeze(0).float())
         wav_b = (wav_b.squeeze(1) if wav_b.dim() == 3 else wav_b).cpu().float()
