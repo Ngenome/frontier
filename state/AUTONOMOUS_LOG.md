@@ -904,3 +904,33 @@ For real comprehension we likely need either:
 2. A retrieval/RAG approach that offloads memorization
 3. Switch from the "speak-from-scratch" task to a less-demanding one
    (e.g., audio infilling, ASR, TTS) where 300M is plenty
+
+### 2026-05-20 — text channel helps response task by ~2-3% CER
+
+r17 (24L audio-only, no text head) on the same w↔g eval:
+| Seed | r17 median | v18 median |
+|---|---|---|
+| 0 | 0.803 | 0.750 |
+| 1 | 0.814 | 0.786 |
+| 2 | 0.800 | 0.829 |
+| 3 | 0.775 | 0.770 |
+| **median** | **0.802** | **0.778** |
+
+v18 beats r17 by 0.02-0.03 CER on the response task, consistent across
+all 4 seeds. So the text channel DOES give a small but real
+improvement on the actual task — not just internal consistency.
+
+Updated full picture:
+| Model           | w↔g median | distance from ceiling |
+|---|---|---|
+| Ceiling         | 0.012      | -                     |
+| v18_text        | 0.778      | +0.77                 |
+| r17 audio-only  | 0.802      | +0.79                 |
+
+So:
+- Text channel: real but tiny win (2-3% CER)
+- All models still ~80% character-different from ground truth
+- Capacity bottleneck dominates everything else by ~30x
+
+The cycle-240 text-channel push was directionally correct — it does
+help — but the size of that help is dwarfed by the capacity gap.

@@ -1,0 +1,66 @@
+--- r17 T=0.5 seed=2 ---
+[eval_v16_gt] ckpt=checkpoints/v16_r17_24l_30ksteps/ckpt.pt n=20 seed=2 temp=0.5
+[hifigan] loading speechbrain/tts-hifigan-libritts-16kHz...
+/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Could not parse CUDA device string 'cuda': not enough values to unpack (expected 2, got 1). Falling back to device 0.
+[win0] audio_lp=-0.807
+   whisper: " I'll did a look no sound. I don't head Montsourisay Park."
+   gt:      'Hi , Bill . I ’ d like to take the apartment I looked at yesterday . So , what do we do now ?'
+[win1] audio_lp=-0.758
+   whisper: ' I mean, if I were you, add from Smith.'
+   gt:      'Hello , Lucy , this is Monica . I ’ m calling for the accountant position . I saw the information about the vacancy on y'
+[win2] audio_lp=-0.909
+   whisper: ' That fire and travel we can swatterly.'
+   gt:      'Does it have to be this afternoon , Mr . Fairbanks ? I ’ Ve already made plans .'
+[win3] audio_lp=-0.944
+   whisper: ' The starter this puddle pop.'
+   gt:      'There is one . 5 blocks away from here ? Surely , of course . What kind of currency have you got ?'
+[win4] audio_lp=-0.569
+   whisper: " It's a bring their trotic, I'm just trend the labors more."
+   gt:      'Well , Administrative assistant with shorthand and typing skills are badly needed here .'
+[win5] audio_lp=-0.639
+   whisper: ' It does on her drill.'
+   gt:      "What's going on ?"
+[win6] audio_lp=-0.905
+   whisper: ' An awelved resound Kara Camille. Fugius Envolzant.'
+   gt:      "Good morning , Steven . It'll be a national campaign starting next week ."
+[win7] audio_lp=-0.686
+   whisper: ' Oh and just kill all my trow.'
+   gt:      'Hello Dr Peters . Just fine thank you . Ricky and I are here for his vaccines .'
+[win8] audio_lp=-0.546
+   whisper: ' In its toe, you want a toe. Most in here home war first.'
+   gt:      "I am just waiting for my friends . It won't be long . But I didn't see the sign , Ma ’ am ."
+[win9] audio_lp=-0.861
+   whisper: ' Have you coined an opfer and lack? Mother great I a-'
+   gt:      'Oh , you are out of breath ! What happened ? Take it easy . They will get caught .'
+[win10] audio_lp=-0.595
+   whisper: " It alone, it's over, Viznits for you soon thought."
+   gt:      'Yeah , I ’ Ve been meaning to talk to you about that . I might need to ask for an extension on that deadline .'
+[win11] audio_lp=-0.802
+   whisper: " Maybe won't delay cells, but he acts straight to the limistry."
+   gt:      'That ’ s what I am here for . What questions can I answer for you ?'
+[win12] audio_lp=-0.633
+   whisper: " Let's meet all bike to our really city. Any more room to go to found difficulty? Come strings."
+   gt:      "He's a bright boy , isn't he ? Don't worry , he'll make good progress step by step ."
+[win13] audio_lp=-3.522
+   whisper: ' As we said my tolerant for the became'
+   gt:      "No , I'm Mary . No , I'm in Class There ."
+[win14] audio_lp=-0.567
+   whisper: " I've gone to just need it so fried. It's a bit email charging. That's a lot of please."
+   gt:      'I would like to make a collect call to Taipei , Taiwan , please . Tim Chen .'
+[win15] audio_lp=-0.963
+   whisper: " I just not you or the really the do the something I'm told by say, but I kill you I must leave press a fout but I think"
+   gt:      "Why not ? It's my parking space . Oh ? That's a surprise . Let me see ... D 0411 Our dog's birthday . Yes , I'm sure thi"
+[win16] audio_lp=-0.792
+   whisper: " I'll star at thee. No think me to haunt should produce in coot."
+   gt:      "I'm sorry . These batteries are not on sale . I'm sorry . If you look at the ad again , you'll see that the other brand "
+[win17] audio_lp=-0.766
+   whisper: ' Maybe a help with Upshroid.'
+   gt:      'Yes , do you have any rooms available ? No . I need a double and three triples . My family is waiting for me in the car '
+[win18] audio_lp=-0.917
+   whisper: ' No worry as a light coos it. A phaestra headam to Moe was ins- Teal out your body, heaps. Thoffeling year.'
+   gt:      'I ’ d like extra prints made of these photos . Yes.Here they are . I ’ Ve marked how many prints I want on each shot .'
+[win19] audio_lp=-0.701
+   whisper: " No, see you for bed the latest. They'll guess fly from the awfully afters meat faggot."
+   gt:      "I'd like the double cheese burger meal , please . Just coke will be fine ."
