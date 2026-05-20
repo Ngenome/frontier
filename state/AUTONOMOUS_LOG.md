@@ -1052,3 +1052,22 @@ channel didn't help either (it inherited the same broken conditioning).
 **The right next experiment is a TRAINING run with codes_a dropout
 during training, forcing the model to learn to use codes_a when present.**
 That's a ~2h L40S run; needs user OK before launching.
+
+### 2026-05-20 — r17 zero-user confirms: it's architectural, not text-channel
+
+r17 (audio-only) normal vs zero-user, T=0.5 seed=0, n=20:
+| Metric            | normal  | zero-user |
+|---|---|---|
+| w↔g median        | 0.803   | 0.786     |
+| Whisper logprob   | -0.937  | -0.714 (excl 2 nan) |
+
+Same pattern as v18: zeroing user input doesn't change w↔g but
+IMPROVES Whisper logprob by ~0.2. The user-ignoring is architectural
+to the dual-stream next-frame-prediction setup at 300M — not specific
+to v18's text channel or the warm-chain trick.
+
+**Closed loop on cycle 240 diagnosis**: dual-stream LM at 300M on
+next-frame-prediction with vanilla cross-entropy learns to ignore the
+conditioning stream entirely. The fix is at the training level
+(codes_a dropout / contrastive / scale), not at the eval or sampling
+level.

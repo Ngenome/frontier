@@ -1,0 +1,66 @@
+--- r17 ZERO   T=0.5 seed=0 ---
+[eval_v16_gt] ckpt=checkpoints/v16_r17_24l_30ksteps/ckpt.pt n=20 seed=0 temp=0.5
+[hifigan] loading speechbrain/tts-hifigan-libritts-16kHz...
+/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Could not parse CUDA device string 'cuda': not enough values to unpack (expected 2, got 1). Falling back to device 0.
+[win0] audio_lp=-0.641
+   whisper: " I've worked you'll pull X-Terry, it had SAF, you might be all."
+   gt:      'Hi , Bill . I ’ d like to take the apartment I looked at yesterday . So , what do we do now ?'
+[win1] audio_lp=-0.639
+   whisper: " Here we can bring where thing, I've been never to write to."
+   gt:      'Hello , Lucy , this is Monica . I ’ m calling for the accountant position . I saw the information about the vacancy on y'
+[win2] audio_lp=-0.667
+   whisper: ' Glad to see, what you how to getting cool?'
+   gt:      'Does it have to be this afternoon , Mr . Fairbanks ? I ’ Ve already made plans .'
+[win3] audio_lp=-0.761
+   whisper: " Not yet, I've really updulled her."
+   gt:      'There is one . 5 blocks away from here ? Surely , of course . What kind of currency have you got ?'
+[win4] audio_lp=-0.936
+   whisper: " I'm sorry Avzen think, Helen Mewed."
+   gt:      'Well , Administrative assistant with shorthand and typing skills are badly needed here .'
+[win5] audio_lp=+nan
+   whisper: ''
+   gt:      "What's going on ?"
+[win6] audio_lp=-0.908
+   whisper: ' you'
+   gt:      "Good morning , Steven . It'll be a national campaign starting next week ."
+[win7] audio_lp=-0.558
+   whisper: ' Already well, maybe Zaheq for is.'
+   gt:      'Hello Dr Peters . Just fine thank you . Ricky and I are here for his vaccines .'
+[win8] audio_lp=-0.592
+   whisper: " A can's to a settee to set some promine day fast."
+   gt:      "I am just waiting for my friends . It won't be long . But I didn't see the sign , Ma ’ am ."
+[win9] audio_lp=-0.625
+   whisper: ' Absolutely, they have a one-prude Jee the Feel before self-unite.'
+   gt:      'Oh , you are out of breath ! What happened ? Take it easy . They will get caught .'
+[win10] audio_lp=+nan
+   whisper: ''
+   gt:      'Yeah , I ’ Ve been meaning to talk to you about that . I might need to ask for an extension on that deadline .'
+[win11] audio_lp=-0.904
+   whisper: ' you'
+   gt:      'That ’ s what I am here for . What questions can I answer for you ?'
+[win12] audio_lp=-0.908
+   whisper: " There's so half-dilbotic."
+   gt:      "He's a bright boy , isn't he ? Don't worry , he'll make good progress step by step ."
+[win13] audio_lp=-0.543
+   whisper: ' Okay, what were the four-edged, thanks for you.'
+   gt:      "No , I'm Mary . No , I'm in Class There ."
+[win14] audio_lp=-0.913
+   whisper: ' you'
+   gt:      'I would like to make a collect call to Taipei , Taiwan , please . Tim Chen .'
+[win15] audio_lp=-0.420
+   whisper: " Yeah, I'll dildo too, the check and do the client to a feel head of all."
+   gt:      "Why not ? It's my parking space . Oh ? That's a surprise . Let me see ... D 0411 Our dog's birthday . Yes , I'm sure thi"
+[win16] audio_lp=-0.542
+   whisper: " Khabib's a grand for X, and a me too is on with Nong."
+   gt:      "I'm sorry . These batteries are not on sale . I'm sorry . If you look at the ad again , you'll see that the other brand "
+[win17] audio_lp=-0.902
+   whisper: ' you'
+   gt:      'Yes , do you have any rooms available ? No . I need a double and three triples . My family is waiting for me in the car '
+[win18] audio_lp=-0.904
+   whisper: ' you'
+   gt:      'I ’ d like extra prints made of these photos . Yes.Here they are . I ’ Ve marked how many prints I want on each shot .'
+[win19] audio_lp=-0.486
+   whisper: " Maybe a Lefits really want to hear it to be think, and I'd foos to mit."
+   gt:      "I'd like the double cheese burger meal , please . Just coke will be fine ."
