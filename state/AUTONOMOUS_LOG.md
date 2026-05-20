@@ -829,3 +829,38 @@ Still: both medians ~0.72-0.75 means the text head matches the audio
 poorly. ~70% of characters differ between what the model "says" in text
 and what it "speaks" in audio. The text channel is a weak echo, not a
 shared semantic representation.
+
+### 2026-05-20 — CER vs ground truth: the model isn't doing the task
+
+New script `baseline_whisper_gt.py`: runs Whisper on the ORIGINAL
+track_b (Kokoro's clean assistant audio) and compares to the npz
+transcript. This anchors what's achievable.
+
+`eval_v17_text_gt.py`: like eval_v17_text but also emits the
+ground-truth assistant transcript for the first 12s, so the analyzer
+can compute three CER pairs: inner↔whisper, inner↔gt, whisper↔gt.
+
+Results at T=0.5 seed=0, n=20:
+
+| Pair                              | v18    | v19    | Real track_b |
+|---|---|---|---|
+| inner ↔ Whisper (consistency)     | 0.619  | 0.711  | -            |
+| inner ↔ ground truth (text task)  | 0.754  | 0.775  | -            |
+| **Whisper ↔ ground truth (audio task)** | **0.750**  | **0.792**  | **0.012**       |
+
+Ceiling: Whisper transcribes the real Kokoro track_b with **1.2% CER**.
+There is NO Whisper-incompetence — the metric works.
+
+The model's GENERATED audio is **75-79% character-different** from
+what the assistant should say. That's essentially random. The 0.9-1.0
+audio-Whisper-logprob "plateau" we've been celebrating just measures
+how English-shape-y the babble is. The model is NOT learning to
+respond to the user — it's learning to babble in English.
+
+v18 slightly better than v19 on every metric. The warm-chain v18→v19
+made cross-modal coupling AND ground-truth alignment slightly worse.
+
+**Bottom line**: this 300M model + ~30k dialogue corpus is far from
+learning the response task. The audio plateau is a red herring; the
+real metric is w↔g CER ≈ 0.75 vs ceiling ~0.01 — we have 70 points
+of CER to give back before we're doing anything useful.

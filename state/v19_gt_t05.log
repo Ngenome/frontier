@@ -1,0 +1,86 @@
+--- v19 T=0.5 seed=0 with GT ---
+[eval_gt] ckpt=checkpoints/v19_text_warm_v18_lowlr/ckpt.pt n=20 seed=0 temp=0.5
+[hifigan] loading speechbrain/tts-hifigan-libritts-16kHz...
+/home/ubuntu/miniconda3/envs/frontier/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Could not parse CUDA device string 'cuda': not enough values to unpack (expected 2, got 1). Falling back to device 0.
+[win0] audio_lp=-0.984
+   whisper: " The Maturacy Cozer in tap. Will your Dan won't help. Thank you, George."
+   inner:   "fre . i cher it see colese and tapap ph nour dan.  con't ww..y"
+   gt:      'Hi , Bill . I ’ d like to take the apartment I looked at yesterday . So , what do we do now ?'
+[win1] audio_lp=-0.906
+   whisper: ' you'
+   inner:   'bus'
+   gt:      'Hello , Lucy , this is Monica . I ’ m calling for the accountant position . I saw the information about the vacancy on y'
+[win2] audio_lp=-0.759
+   whisper: " Just out pumping go rate and I've differ."
+   inner:   'use . i js boumthing gorate and iffer.'
+   gt:      'Does it have to be this afternoon , Mr . Fairbanks ? I ’ Ve already made plans .'
+[win3] audio_lp=-0.984
+   whisper: " My pee are out of due. It's me doodle chapter cell. I want you to find a way to get home from me. It's a boat sick."
+   inner:   'the , i doere afd do . i seelpet if to holkecto s.cuuleueuiuyoauleolhelulu muoeieuheuhuhyalyaueuatylcyeuaclee lmlelr,hi '
+   gt:      'There is one . 5 blocks away from here ? Surely , of course . What kind of currency have you got ?'
+[win4] audio_lp=-0.864
+   whisper: " There is your n'bao too better few here I tombs are."
+   inner:   'the is jure nbe to  bett ar ew i cumrt her .'
+   gt:      'Well , Administrative assistant with shorthand and typing skills are badly needed here .'
+[win5] audio_lp=-0.686
+   whisper: ' ... ... Yeah, sounds coming, Gate 3 Steady. ... ... ... ... ... ... ... ... ... ...'
+   inner:   "yos, , it'm scane catet three sp ttltlidttutttytaltlmltetwtltlelil ptetlahtahuhiwtmleldwlehlmltplkpult dulalalr.lr  uy."
+   gt:      "What's going on ?"
+[win6] audio_lp=-0.714
+   whisper: ' Shotspred is it. I like for a lake.'
+   inner:   "wharke's prediy i?the got for allale   ?"
+   gt:      "Good morning , Steven . It'll be a national campaign starting next week ."
+[win7] audio_lp=-0.656
+   whisper: " Yes, I'm Seymour Asunaldes."
+   inner:   "it've  ande see re sonallalle es."
+   gt:      'Hello Dr Peters . Just fine thank you . Ricky and I are here for his vaccines .'
+[win8] audio_lp=-0.789
+   whisper: " Or now one thick. It's played just the gems interleaved."
+   inner:   "del , in whone hone hic ?ff , it's gle thers , dentry "
+   gt:      "I am just waiting for my friends . It won't be long . But I didn't see the sign , Ma ’ am ."
+[win9] audio_lp=-0.922
+   whisper: ' Like where still think. Maybe am for'
+   inner:   'oh thes restilk sth than .watay . i sar'
+   gt:      'Oh , you are out of breath ! What happened ? Take it easy . They will get caught .'
+[win10] audio_lp=-0.972
+   whisper: ' A full wear it.'
+   inner:   'her it where at  .'
+   gt:      'Yeah , I ’ Ve been meaning to talk to you about that . I might need to ask for an extension on that deadline .'
+[win11] audio_lp=-0.445
+   whisper: " If we're all thing we can swat up, what are you stares at?"
+   inner:   'of l,  the a llo can swrit ap ape what a you stairds ates ?'
+   gt:      'That ’ s what I am here for . What questions can I answer for you ?'
+[win12] audio_lp=-3.476
+   whisper: ' , almost we are all fiction to do kidney company more buzzers and hold the big gap in the'
+   inner:   "wh , gen to y an hed i we fition . do do eu k  l u ky.dutuwhi'wy,'k le' o imy?,wuwuml lhe huor u,mey.lt lulligond op"
+   gt:      "He's a bright boy , isn't he ? Don't worry , he'll make good progress step by step ."
+[win13] audio_lp=-3.449
+   whisper: ' to when feeling groin eyelashes and acعل o'
+   inner:   "ler, be ees ling goring gontige .?.'.'  a n m.l? s..l.ia lc m n d  . r neir n ly?q'houg, the ily."
+   gt:      "No , I'm Mary . No , I'm in Class There ."
+[win14] audio_lp=-0.748
+   whisper: " Yes, I'll lie you. Sign praise into God. Look on our face."
+   inner:   'tha , whe lige lit yo yes wet is into ildnt.tdlnt  tlaa.twmwdnlcdmt'
+   gt:      'I would like to make a collect call to Taipei , Taiwan , please . Tim Chen .'
+[win15] audio_lp=-0.684
+   whisper: " Yeah, I'll mitz, how vibe you send and you're still it. You know, I'll throw you up there. And you will like cute bowl."
+   inner:   "ys , ply i mist . be wot you sin and and youl' r lr nl r rlrc'ulrc d ,n rl 'l wm d denuanlglurl tty tan you. bo.e"
+   gt:      "Why not ? It's my parking space . Oh ? That's a surprise . Let me see ... D 0411 Our dog's birthday . Yes , I'm sure thi"
+[win16] audio_lp=-0.695
+   whisper: ' smear but i get thing neat thank you resolved thing, but also'
+   inner:   'your . but i thingl w.onels , aly thank your awhing. whe '
+   gt:      "I'm sorry . These batteries are not on sale . I'm sorry . If you look at the ad again , you'll see that the other brand "
+[win17] audio_lp=-0.757
+   whisper: ' Oh, your nice blabbering. Well too as it showed.'
+   inner:   'yes are moy nic spel morer ?ahe , sit ho.'
+   gt:      'Yes , do you have any rooms available ? No . I need a double and three triples . My family is waiting for me in the car '
+[win18] audio_lp=-0.748
+   whisper: ' No problem, Hedy and Conturnity. I just really in Pair Hong.'
+   inner:   "?hang i'lem . heady in con turn ady .hey , to really and parhong"
+   gt:      'I ’ d like extra prints made of these photos . Yes.Here they are . I ’ Ve marked how many prints I want on each shot .'
+[win19] audio_lp=-0.806
+   whisper: " Not extra of Zayn C. U. S. C. Yes, the mealy self and it's just mis they just mis they"
+   inner:   "iu chat a loigh act !aren you ass you i seaa  !wee , she the is meally selnd just mist' ,s l l, e lt mt , lyt d  l "
+   gt:      "I'd like the double cheese burger meal , please . Just coke will be fine ."

@@ -1,0 +1,60 @@
+[win0] audio_lp=-0.267
+   whisper: " Hi Bill, I'd like to take the apartment I looked at yesterday. So what do we do now?"
+   gt:      'Hi , Bill . I ’ d like to take the apartment I looked at yesterday . So , what do we do now ?'
+[win1] audio_lp=-0.330
+   whisper: ' Hello Lucy, this is Monica. I am calling for the accountant position. I saw the information about the vacancy on your c'
+   gt:      'Hello , Lucy , this is Monica . I ’ m calling for the accountant position . I saw the information about the vacancy on y'
+[win2] audio_lp=-0.341
+   whisper: ' Does it have to be this afternoon, Mr. Fairbanks? IV already made plans.'
+   gt:      'Does it have to be this afternoon , Mr . Fairbanks ? I ’ Ve already made plans .'
+[win3] audio_lp=-0.397
+   whisper: ' There is one five blocks away from here. Surely of course, what'
+   gt:      'There is one . 5 blocks away from here ? Surely , of course . What kind of currency have you got ?'
+[win4] audio_lp=-0.441
+   whisper: ' Well, administrative assistant with short hand and typing skills are badly needed here.'
+   gt:      'Well , Administrative assistant with shorthand and typing skills are badly needed here .'
+[win5] audio_lp=-0.567
+   whisper: " What's going on?"
+   gt:      "What's going on ?"
+[win6] audio_lp=-0.560
+   whisper: " Good morning, Steven. It'll be a national campaign starting next week."
+   gt:      "Good morning , Steven . It'll be a national campaign starting next week ."
+[win7] audio_lp=-0.330
+   whisper: ' Hello Dr. Peters, just fine thank you. Ricky and I are here for his vaccines.'
+   gt:      'Hello Dr Peters . Just fine thank you . Ricky and I are here for his vaccines .'
+[win8] audio_lp=-0.348
+   whisper: " I am just waiting for my friends, it won't be long. But I didn't see the sign MA M."
+   gt:      "I am just waiting for my friends . It won't be long . But I didn't see the sign , Ma ’ am ."
+[win9] audio_lp=-0.842
+   whisper: ' Oh, you are out of breath. What happened? Take it easy. There was a lot of time.'
+   gt:      'Oh , you are out of breath ! What happened ? Take it easy . They will get caught .'
+[win10] audio_lp=-0.263
+   whisper: " Yeah, I've V been meaning to talk to you about that. I might need to ask for an extension on that deadline."
+   gt:      'Yeah , I ’ Ve been meaning to talk to you about that . I might need to ask for an extension on that deadline .'
+[win11] audio_lp=-0.316
+   whisper: " That's what I am here for. What questions can I answer for you?"
+   gt:      'That ’ s what I am here for . What questions can I answer for you ?'
+[win12] audio_lp=-0.331
+   whisper: " He's a bright boy, isn't he? Don't worry, he'll make good progress step by"
+   gt:      "He's a bright boy , isn't he ? Don't worry , he'll make good progress step by step ."
+[win13] audio_lp=-0.381
+   whisper: " No, I'm Mary. No, I'm in class there."
+   gt:      "No , I'm Mary . No , I'm in Class There ."
+[win14] audio_lp=-0.392
+   whisper: ' I would like to make a collect call to Taipei, Taiwan please. Tim Chen'
+   gt:      'I would like to make a collect call to Taipei , Taiwan , please . Tim Chen .'
+[win15] audio_lp=-0.461
+   whisper: " Why not it's my parking space? Oh that's a surprise let me see, D411"
+   gt:      "Why not ? It's my parking space . Oh ? That's a surprise . Let me see ... D 0411 Our dog's birthday . Yes , I'm sure thi"
+[win16] audio_lp=-0.261
+   whisper: " I'm sorry, these batteries are not on sale. I'm sorry, if you look at the ad again, you'll see that the other"
+   gt:      "I'm sorry . These batteries are not on sale . I'm sorry . If you look at the ad again , you'll see that the other brand "
+[win17] audio_lp=-0.222
+   whisper: ' Yes, do you have any rooms available? No, I need a double and three triples, my family is waiting for me in the car.'
+   gt:      'Yes , do you have any rooms available ? No . I need a double and three triples . My family is waiting for me in the car '
+[win18] audio_lp=-0.533
+   whisper: ' ID like extra prints made of these photos. Yes, here they are. I V-marked...'
+   gt:      'I ’ d like extra prints made of these photos . Yes.Here they are . I ’ Ve marked how many prints I want on each shot .'
+[win19] audio_lp=-0.389
+   whisper: " I'd like the double cheese burger meal please. Just Coke will be fine."
+   gt:      "I'd like the double cheese burger meal , please . Just coke will be fine ."
