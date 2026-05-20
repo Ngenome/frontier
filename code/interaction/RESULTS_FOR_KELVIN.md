@@ -205,3 +205,79 @@ returns *empty* on actual noise/silence, so this is real phoneme structure.
 - `stream_dialogue_demo.py` — the capstone streaming loop
 - `whisper_eval*.py` — intelligibility eval
 - `FINAL_RESULTS.md` — the full detailed log
+
+---
+
+## Cycle 240-241 update (May 2026) — text channel diagnosed; model ignores user audio
+
+### What we added
+- `v17_text` / `v18_text` / `v19_text`: char-level inner monologue text head
+  on top of v16's 24L/1024d dual-stream audio LM. Aligned via Kokoro's exact
+  turn timing (uniform-spread within turn, PAD elsewhere). Joint loss =
+  audio CE + 0.5 × text CE.
+- Multi-seed Whisper eval methodology (n≥4 seeds at T=0.5; single-seed
+  numbers were misleading us with lucky-seed outliers).
+- Ground-truth CER eval (`baseline_whisper_gt.py`, `eval_v17_text_gt.py`,
+  `permutation_test.py`): compares generated audio against the actual
+  Kokoro transcript instead of just Whisper's confidence in its own
+  transcription.
+
+### What we found (the headline)
+
+**The 300M model ignores the user audio entirely.** Three independent pieces
+of evidence:
+
+1. **w↔g CER 0.78 vs ceiling 0.012**: Whisper transcribes real Kokoro audio
+   with 1.2% CER. Our generated audio is 78% character-different from the
+   ground truth assistant text.
+2. **TRAIN ≈ HELDOUT** (0.76 vs 0.78): not a generalization issue, it's
+   capacity — the model can't fit even the training data.
+3. **Zero-user ablation**: replacing user audio with zeros at inference
+   gives IDENTICAL w↔g (0.750 vs 0.750). And Whisper logprob goes UP by
+   ~0.2 (audio is *cleaner* without user noise). The model is happiest
+   when you don't give it input.
+4. **Permutation test**: diagonal CER ≈ off-diagonal CER (gap ≈ 0). The
+   model's output is not locked to its input. Whisper baseline has gap
+   +0.97 — confirms the test works.
+
+The 24L/1024d dual-stream LM at 300M on next-frame CE learns the
+*unconditional marginal* of conversational audio. The text channel helps
+~2-3% CER (real but tiny) and doesn't fix conditioning.
+
+### What to listen to
+
+| Folder | What |
+|---|---|
+| `frontier_audio/v18_text_warm_r17_t0.5_seed0/` | Normal user input |
+| `frontier_audio/v18_zero_user_t0.5/` | User input zeroed |
+
+Both should sound equally like coherent English-shape babble with no
+relation to what the user said. That's the diagnosis.
+
+### Options for next move
+
+1. **v21 codes_a-dropout training** (patch ready, not launched).
+   Train v18 ckpt with random sample-level user dropout to force
+   the model to learn conditional behavior.
+   Cost: ~2h L40S ≈ $3.30. Test: zero-user ablation should give
+   different output afterwards.
+
+2. **Scale jump to 3-7B on H100** with the working recipe + a proper
+   12.5Hz codec (Mimi-style). Closer to Moshi territory.
+   Cost: ~$200-500 for a baseline.
+
+3. **Switch codec from dMel(62Hz)** to a 12.5Hz codec. Kills the
+   rate-mismatch that makes the text channel mostly PAD-prediction.
+   Compatible with paths 1 and 2.
+
+4. **Halt the L40S** during decision-making to stop the $1.65/hr burn.
+   Risk: capacity loss (we hit `InsufficientInstanceCapacity` on us-east-1d
+   earlier this project).
+
+### Cycle 240 was wrong about one thing
+
+The "v19 SOTA at -0.747 Whisper logprob" was a lucky-seed outlier. Real
+mean across 4 seeds is -1.10. r17 audio-only is -1.27, v18 is -1.17.
+All within sampling noise of each other. AND Whisper logprob measures
+the wrong thing anyway — it rewards English-shape babbling, not task
+performance. The real metric is w↔g CER against ground truth.
