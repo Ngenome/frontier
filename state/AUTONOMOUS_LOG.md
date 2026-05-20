@@ -1101,3 +1101,34 @@ Both should sound equally babbly with no semantic link to the user's
 input. This is the listenable form of the cycle-240 diagnosis.
 
 GPU stops here pending direction.
+
+### 2026-05-21 — v21 codes_a-dropout training: READY, AWAITING APPROVAL
+
+Patched train_v17_text.py to support FRONTIER_USER_DROPOUT env var.
+With prob p, replaces a sample's entire codes_a with zeros during
+training. This forces the model to learn:
+  - With non-zero codes_a: USE the conditioning
+  - With zero codes_a: do unconditional generation
+The trained model should then actually use codes_a when present.
+
+**Proposed run** (do NOT launch without user OK):
+```
+ssh gpu-l40s 'cd ~/frontier-research && \
+  FRONTIER_DATA_DIRS="data/synth_dialogue,data/synth_dialogue_llm" \
+  FRONTIER_CKPT_DIR="checkpoints/v21_text_codes_a_dropout" \
+  FRONTIER_N_BUFFER=300000 FRONTIER_N_STEPS=10000 \
+  FRONTIER_LR=3e-5 FRONTIER_BATCH_SIZE=192 \
+  FRONTIER_N_LAYERS=24 FRONTIER_TEXT_W=0.5 \
+  FRONTIER_USER_DROPOUT=0.5 \
+  FRONTIER_INIT_CKPT="checkpoints/v18_text_warm_r17/ckpt.pt" \
+  nohup ~/miniconda3/envs/frontier/bin/python3 \
+    code/interaction/train_v17_text.py > state/v21_codes_a_dropout.log 2>&1 \
+    < /dev/null & disown'
+```
+
+Cost: ~2h L40S ≈ $3.30. Test: re-run zero-user ablation after — if
+w↔g(normal) << w↔g(zero), the model learned to use codes_a.
+
+If user_dropout=0.5 doesn't work, try p=0.8 (force model to use codes_a
+in fewer training samples — paradoxically might help by giving stronger
+signal in the kept samples).

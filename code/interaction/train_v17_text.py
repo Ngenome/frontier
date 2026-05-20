@@ -184,6 +184,15 @@ def main():
                     "n_params": n_params}, tmp)
         os.replace(tmp, ckpt_path)
 
+    # Per-batch codes_a dropout: with probability user_dropout, replace
+    # the whole sample's user audio with zeros. Forces the model to learn
+    # to USE codes_a when it's non-zero (cycle 240 diagnosis: the vanilla
+    # objective lets the model do well by predicting the unconditional
+    # marginal and ignoring codes_a entirely).
+    user_dropout = float(os.environ.get("FRONTIER_USER_DROPOUT", "0.0"))
+    if user_dropout > 0:
+        print(f"[v17] codes_a dropout p={user_dropout}", flush=True)
+
     init_audio = None
     t0 = time.time()
     for step in range(cfg.n_steps):
@@ -191,6 +200,9 @@ def main():
         u = ua[idx].to(device, non_blocking=True).long()
         a = aa[idx].to(device, non_blocking=True).long()
         t = at[idx].to(device, non_blocking=True).long()
+        if user_dropout > 0:
+            keep = (torch.rand(u.size(0), 1, 1, device=device) >= user_dropout).long()
+            u = u * keep
         lr = lr_at(step)
         for g in opt.param_groups: g["lr"] = lr
         total, aud, txt = model.losses(u, a, t, text_w=cfg.text_w)
