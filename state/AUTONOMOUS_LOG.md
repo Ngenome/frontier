@@ -934,3 +934,54 @@ So:
 
 The cycle-240 text-channel push was directionally correct — it does
 help — but the size of that help is dwarfed by the capacity gap.
+
+### 2026-05-20 — permutation test: user audio is IGNORED
+
+permutation_test.py: for each clip i compute CER(whisper_i, gt_j)
+for all j, then compare diagonal mean to off-diagonal mean.
+
+If diagonal << off-diagonal → output uses input.
+If diagonal ≈ off-diagonal → output ignores input.
+
+Results (n=20 each):
+| File                           | diag   | off    | gap     |
+|---|---|---|---|
+| Baseline Whisper(real track_b) | 0.079  | 1.050  | +0.971  |
+| v18 seed 0                     | 1.045  | 0.937  | -0.107  |
+| v18 seed 1                     | 0.872  | 0.946  | +0.074  |
+| v18 seed 2                     | 1.133  | 0.936  | -0.197  |
+| v18 seed 3                     | 0.902  | 0.961  | +0.058  |
+| r17 seed 0                     | 0.899  | 0.966  | +0.066  |
+| r17 seed 1                     | 1.194  | 1.008  | -0.186  |
+| r17 seed 2                     | 0.806  | 0.953  | +0.147  |
+| r17 seed 3                     | 1.169  | 0.995  | -0.174  |
+
+Baseline gap +0.97 — Whisper is locked to its input.
+Our models: gap ≈ 0, often NEGATIVE. The diagonal isn't even
+consistently better than the off-diagonal.
+
+This is direct evidence that the user_audio context is being IGNORED
+during generation. The model produces a near-fixed distribution of
+English-shape babble regardless of what the user said. v18 (with text)
+behaves the same way as r17 (audio-only) — the text channel doesn't
+fix the input-ignoring behavior either.
+
+This narrows the diagnosis further: it's not just capacity, it's that
+the model never learned to USE user context at all. The training loss
+let the model do well by predicting the marginal audio distribution
+without conditioning on track_a.
+
+Possible reasons:
+1. The audio LM task (predict next codes_b) is mostly autoregressive
+   on codes_b itself — the model can ignore codes_a and just continue
+   based on what it's already generated.
+2. Capacity limit forces the model to drop the (harder) conditional
+   signal and learn the (easier) marginal.
+3. Training is essentially auto-completing English audio shape.
+
+If we want REAL conditional generation we need either:
+- Force the model to use track_a (e.g., dropout-on-asst-codes during
+  training, or a contrastive loss that penalizes producing the same
+  output for different inputs)
+- More capacity so the model can afford to learn conditional patterns
+- Train longer (probably also won't help if the marginal is easier)
