@@ -786,3 +786,22 @@ What we DON'T have:
 - Statistically significant improvement from text channel on audio
 - Anything to suggest more warm-chain or LR tweaks will help
 - A path past the -0.9 to -1.0 audio plateau without architectural change
+
+### 2026-05-20 — CER between inner-text and Whisper-on-audio
+New metric (analyze_inner_cer.py): edit-distance / len(ref) between
+the model's text-head output and Whisper-on-the-model's-audio. Lower
+= text channel grounds audio. Random pairing ≈ 0.9-1.0; perfect = 0.0.
+
+At T=0.5 seed=0, n=20 each:
+  v18_text: CER mean 0.644  median 0.656
+  v19_text: CER mean 0.726  median 0.725
+
+v18 has tighter inner↔audio coupling than v19. The warm-chain v18→v19
+slightly *decoupled* the two channels — consistent with v19's lower
+Whisper stdev (sampler more confident, but text and audio drifted
+apart).
+
+Both CERs are far from 0 — the text channel is weakly correlated with
+audio but not strongly grounding it. This confirms what we suspected:
+at 300M scale with char-level text at audio rate, the text head learns
+a partially-aligned echo, not a semantic anchor.
