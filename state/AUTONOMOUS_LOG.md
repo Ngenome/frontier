@@ -1023,3 +1023,32 @@ and agree more.
 - Way more capacity (3-7B params; Moshi territory)
 - Pivot to a task that intrinsically requires conditioning (TTS where
   text is given, audio infilling where context constrains output)
+
+### 2026-05-20 — corollary: zero-user audio is ALSO Whisper-cleaner
+
+Comparing Whisper logprob (audio quality proxy) normal vs zero-user:
+| Run                  | Whisper logprob |
+|---|---|
+| v18 normal seed 0    | -0.719          |
+| v18 zero-user seed 0 | **-0.533**      |
+| v18 normal seed 1    | -0.804          |
+| v18 zero-user seed 1 | **-0.644**      |
+
+Zeroing the user audio gives ~0.16-0.19 IMPROVEMENT in Whisper logprob.
+So user audio actively harms the trained model on ALL three metrics:
+1. Doesn't help w↔g (response task)
+2. Decouples i↔w (text/audio consistency)
+3. Degrades Whisper logprob (audio cleanliness)
+
+Final cycle-240 picture: the v18 trained model is happiest with zero
+user input. This is a complete inversion of what we want from a
+conversational model. The conditional architecture didn't fail
+gracefully — it learned to actively avoid conditioning, treating
+codes_a as a noise input to be ignored or de-noised.
+
+The v18→v19 warm chain didn't help (and slightly hurt). The text
+channel didn't help either (it inherited the same broken conditioning).
+
+**The right next experiment is a TRAINING run with codes_a dropout
+during training, forcing the model to learn to use codes_a when present.**
+That's a ~2h L40S run; needs user OK before launching.
