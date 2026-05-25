@@ -1,15 +1,15 @@
 {
   "tasks": [
     {
-      "id": "41ff8710",
-      "cron": "4,15,26,37,48,59 * * * *",
-      "prompt": "<<autonomous-loop>>",
-      "createdAt": 1778280299475,
-      "lastFiredAt": 1778710585887,
+      "id": "643c6f55",
+      "cron": "*/17 * * * *",
+      "prompt": "If /home/kelvin/coding/ai/frontier/state/STOP exists, do nothing and report \"STOP file present — halting\". Otherwise: <<autonomous-loop>>",
+      "createdAt": 1778924236348,
+      "lastFiredAt": 1779369620273,
       "recurring": true,
-      "createdBySessionId": "84c80ea7-a0d2-495d-b085-dc4fab6534b6",
-      "createdByPid": 640705,
-      "createdByProcStart": "4520113"
+      "createdBySessionId": "9ff4a2b0-a082-435b-ade0-53a1ee4f1b77",
+      "createdByPid": 32107,
+      "createdByProcStart": "230943"
     }
   ]
 }
